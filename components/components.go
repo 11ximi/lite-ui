@@ -52,8 +52,8 @@ func InsetDivider(d tokens.Tokens) ui.Element {
 // and ReduceMotion-aware press scale.
 func ActionButton(d tokens.Tokens, kind ButtonKind, key, label, iconName string) ui.Element {
 	e := ui.ButtonBase().Label(label).Style(
-		s.Gap(6), s.Height(tokens.ControlHeight), s.Padding(0, 10),
-		s.Radius(tokens.ControlRadius), s.FontSize(tokens.BodySize),
+		s.Gap(6), s.MinHeight(tokens.Scaled(tokens.ControlHeight)), s.Padding(4, 10),
+		s.Radius(tokens.ControlRadius), s.FontSize(tokens.Scaled(tokens.BodySize)),
 		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
 	)
 	if key != "" {
@@ -198,7 +198,7 @@ func Notice(d tokens.Tokens, text string, isError bool) ui.Element {
 			ui.Icon(svg).Style(s.FontSize(tokens.IconSm), s.TextColor(fg), s.NoShrink(true))
 		}
 		ui.Text(truncateNotice(text)).Style(
-			s.Grow(1), s.MinWidth(0), s.FontSize(tokens.MetaSize), s.TextColor(fg), s.LineHeight(1.4),
+			s.Grow(1), s.MinWidth(0), s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(fg), s.LineHeight(1.4),
 		)
 	})
 }

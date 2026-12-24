@@ -30,6 +30,7 @@ var catalog = kiti18n.New(map[string]string{
 	"Interface font": "界面字体",
 	"Choose an installed font; empty uses the built-in stack.": "选择本机已安装字体；留空使用内置字体栈。",
 	"Built-in font stack": "内置字体栈",
+	"No matching fonts":   "未找到匹配字体",
 	"Invalid font name":   "字体名称格式无效",
 	"Apply":               "应用",
 	"Reset":               "重置",
@@ -66,14 +67,14 @@ func ThemeModeRow(cfg ThemeModeConfig) {
 		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
 	).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
+			ui.Text(title).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
 			if desc != "" {
-				ui.Text(desc).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
+				ui.Text(desc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
 			}
 		})
 		ui.Row().Key("appearance-mode").Style(
-			s.Height(tokens.ControlHeight), s.Gap(2), s.Padding(2), s.Radius(tokens.ControlRadius),
-			s.Background(d.TrackBg), s.BorderWidth(1), s.BorderColor(d.Line2), s.NoShrink(true),
+			s.MinHeight(tokens.Scaled(tokens.ControlHeight)), s.Gap(2), s.Padding(2), s.Radius(tokens.ControlRadius),
+			s.Background(d.TrackBg), s.BorderWidth(1), s.BorderColor(d.Line2), s.Wrap(true),
 		).Children(func() {
 			modes := []struct {
 				id, icon, label string
@@ -93,8 +94,8 @@ func ThemeModeRow(cfg ThemeModeConfig) {
 					}
 				}
 				btn := ui.ButtonBase().Key(mode.id).Label(mode.label).AccessSelected(selected).Style(
-					s.Height(tokens.ControlHeight-6), s.Padding(0, 8), s.Gap(5), s.Radius(4),
-					s.FontSize(tokens.MetaSize), s.Background(bg), s.TextColor(fg),
+					s.MinHeight(tokens.Scaled(tokens.ControlHeight-6)), s.Padding(3, 8), s.Gap(5), s.Radius(4),
+					s.FontSize(tokens.Scaled(tokens.MetaSize)), s.Background(bg), s.TextColor(fg),
 					s.Hover(s.Background(d.HoverSurface), s.TextColor(d.Text)),
 				)
 				btn.Children(func() {
@@ -176,6 +177,7 @@ func AccentPicker(cfg AccentConfig) {
 	if cfg.Draft != nil {
 		initDraft = *cfg.Draft
 	}
+	lastSaved := initDraft
 	draftSig := ui.NewSignal(initDraft)
 	invalidSig := ui.NewSignal(false)
 
@@ -185,8 +187,11 @@ func AccentPicker(cfg AccentConfig) {
 			if cfg.Draft != nil {
 				want = *cfg.Draft
 			}
-			if draftSig.Peek() != want {
-				draftSig.Set(want)
+			if want != lastSaved {
+				lastSaved = want
+				if draftSig.Peek() != want {
+					draftSig.Set(want)
+				}
 				invalidSig.Set(false)
 			}
 		})
@@ -226,12 +231,12 @@ func AccentPicker(cfg AccentConfig) {
 	current := readCurrent()
 	ui.Column().Style(s.Width(s.Fill), s.Padding(11, 14), s.Gap(8)).Children(func() {
 		ui.Column().Style(s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
+			ui.Text(title).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
 			if desc != "" {
-				ui.Text(desc).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
+				ui.Text(desc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
 			}
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			for _, hex := range presets {
 				h := hex
 				selected := strings.EqualFold(current, h)
@@ -260,10 +265,10 @@ func AccentPicker(cfg AccentConfig) {
 			raw.OnSubmit(func() { applyHex(draftSig.Peek()) })
 			raw.Key("accent-hex").Label(inputLabel).
 				Style(
-					s.Width(88), s.Height(tokens.ControlHeight), s.Padding(0, 8),
+					s.Width(84), s.MinHeight(tokens.Scaled(tokens.ControlHeight)), s.Padding(4, 8),
 					s.Radius(tokens.ControlRadius), s.Background(d.FieldBg),
 					s.BorderWidth(1), s.BorderColor(d.Line2), s.Focused(s.BorderColor(d.Accent)),
-					s.Font(tokens.DefaultMonoFont), s.FontSize(tokens.MetaSize),
+					s.Font(tokens.DefaultMonoFont), s.FontSize(tokens.Scaled(tokens.MetaSize)),
 				).
 				OnChange(func() {
 					v := draftSig.Peek()
@@ -288,7 +293,7 @@ func AccentPicker(cfg AccentConfig) {
 			}
 		})
 		ui.Show(func() bool { return invalidSig.Get() }, func() {
-			ui.Text(t("Enter #rrggbb")).Style(s.FontSize(tokens.CaptionSize), s.TextColor(d.Danger))
+			ui.Text(t("Enter #rrggbb")).Style(s.FontSize(tokens.Scaled(tokens.CaptionSize)), s.TextColor(d.Danger))
 		})
 	})
 }
@@ -354,6 +359,7 @@ func FontPicker(cfg FontConfig) {
 	if cfg.Draft != nil {
 		initDraft = *cfg.Draft
 	}
+	lastSaved := initDraft
 	draftSig := ui.NewSignal(initDraft)
 	invalidSig := ui.NewSignal(false)
 
@@ -363,8 +369,11 @@ func FontPicker(cfg FontConfig) {
 			if cfg.Draft != nil {
 				want = *cfg.Draft
 			}
-			if draftSig.Peek() != want {
-				draftSig.Set(want)
+			if want != lastSaved {
+				lastSaved = want
+				if draftSig.Peek() != want {
+					draftSig.Set(want)
+				}
 				invalidSig.Set(false)
 			}
 		})
@@ -393,23 +402,116 @@ func FontPicker(cfg FontConfig) {
 	ui.Column().Style(s.Width(s.Fill), s.Padding(11, 14), s.Gap(6)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(16), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-				ui.Text(title).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
+				ui.Text(title).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
 				if desc != "" {
-					ui.Text(desc).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
+					ui.Text(desc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
 				}
 			})
-			ui.Row().Style(s.NoShrink(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-				cb := ui.Combobox(draftSig, cfg.Choices).Placeholder(placeholder)
-				cb.Key("font-family").Label(title).Style(s.Width(190), s.Height(tokens.ControlHeight)).
-					OnChange(func() {
-						v := draftSig.Peek()
-						if cfg.Draft != nil {
-							*cfg.Draft = v
+			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				matchesFor := func(raw string) []string {
+					filter := strings.ToLower(strings.TrimSpace(raw))
+					var starts, contains []string
+					for _, name := range cfg.Choices {
+						lower := strings.ToLower(name)
+						if filter == "" {
+							contains = append(contains, name)
+						} else if strings.HasPrefix(lower, filter) {
+							starts = append(starts, name)
+						} else if strings.Contains(lower, filter) {
+							contains = append(contains, name)
 						}
-						if kittheme.ValidFontFamily(v) {
-							invalidSig.Set(false)
+					}
+					return append(starts, contains...)
+				}
+				var cb *ui.ComboboxParts
+				var field ui.Element
+				field = ui.Row().Key("font-family-field").Ref(&field).Style(
+					s.Width(210), s.MinHeight(tokens.Scaled(tokens.ControlHeight)), s.Padding(0, 6, 0, 0), s.Gap(4),
+					s.Radius(tokens.ControlRadius), s.Align(s.Center),
+					s.Background(d.FieldBg), s.BorderWidth(1),
+					s.BorderColor(func() s.Color {
+						if invalidSig.Get() {
+							return d.Danger
+						}
+						if field.Valid() && field.FocusWithin() {
+							return d.Accent
+						}
+						return d.Line2
+					}),
+				)
+				field.Children(func() {
+					cb = ui.ComboboxBase(draftSig)
+					cb.Input.Placeholder(placeholder)
+					cb.Input.OnSubmit(func() { applyFont(draftSig.Peek()) })
+					cb.Input.Key("font-family").Label(title).Invalid(func() bool { return invalidSig.Get() }).
+						Style(
+							s.Grow(1), s.MinWidth(0), s.MinHeight(tokens.Scaled(tokens.ControlHeight-2)),
+							s.Padding(4, 0, 4, 8), s.Radius(0), s.Background(s.Transparent),
+							s.BorderWidth(0), s.FontSize(tokens.Scaled(tokens.BodySize)), s.TextColor(d.Text),
+						).
+						OnChange(func() {
+							v := draftSig.Peek()
+							if cfg.Draft != nil {
+								*cfg.Draft = v
+							}
+							if kittheme.ValidFontFamily(v) {
+								invalidSig.Set(false)
+							}
+						})
+					if svg := icons.Get("chevron-down"); svg != nil {
+						ui.Icon(svg).Style(s.FontSize(tokens.IconXs), s.TextColor(d.Text3), s.NoShrink(true)).IgnoreInput(true)
+					}
+				})
+				ui.Watch(func() bool {
+					f := cb.Filter()
+					return cb.Open() && strings.TrimSpace(f) != "" && len(matchesFor(f)) == 0
+				}, func(noMatch, _ bool) {
+					if noMatch {
+						cb.SetOpen(false)
+					}
+				})
+				popupScroll := ui.NewScrollState()
+				cb.Popup(func(panel ui.Element) {
+					panel.TrackScroll(popupScroll).KeepScrollbars(true).ScrollbarAxes(false, true).
+						Style(
+							s.MinWidth(func() float32 {
+								if b := field.Bounds(); b.W > 0 {
+									return b.W
+								}
+								return 190
+							}),
+							s.MaxHeight(220), s.Overflow(s.Scroll), s.Padding(4), s.Gap(1),
+							s.Radius(tokens.CardRadius), s.Background(d.Surface),
+							s.BorderWidth(1), s.BorderColor(d.Line2),
+							s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -4, Color: d.CardShadow}),
+						)
+					ui.Dynamic(func() {
+						matches := matchesFor(cb.Filter())
+						for _, name := range matches {
+							n := name
+							item := cb.Item(n).Key("font-opt-"+n).Label(n).FocusRing(false).Style(
+								s.MinHeight(tokens.ControlHeight), s.Padding(4, 8), s.Radius(tokens.ControlRadius),
+								s.Background(d.Surface), s.TextColor(d.Text),
+								s.Hover(s.Background(d.HoverSurface)),
+								s.Pressed(s.Background(d.PressedSurface)),
+								s.Focused(s.Background(d.AccentSoft)),
+								s.Checked(s.Background(d.AccentSoft)),
+								s.FocusVisible(s.Background(d.AccentSoft)),
+							)
+							item.Children(func() {
+								ui.Text(n).Style(s.FontSize(tokens.BodySize), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
+							})
+						}
+						if len(matches) == 0 {
+							cb.Empty(func() {
+								ui.Text(t("No matching fonts")).Style(
+									s.Padding(6, 8), s.FontSize(tokens.MetaSize), s.TextColor(d.Text3),
+								)
+							})
 						}
 					})
+				}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 4, EdgeMargin: 8})
+
 				components.ActionButton(d, components.ButtonSecondary, "apply-font", applyLabel, "check").
 					Label(applyAccess).
 					OnClick(func() { applyFont(draftSig.Peek()) })
@@ -421,7 +523,7 @@ func FontPicker(cfg FontConfig) {
 			})
 		})
 		ui.Show(func() bool { return invalidSig.Get() }, func() {
-			ui.Text(t("Invalid font name")).Style(s.FontSize(tokens.CaptionSize), s.TextColor(d.Danger))
+			ui.Text(t("Invalid font name")).Style(s.FontSize(tokens.Scaled(tokens.CaptionSize)), s.TextColor(d.Danger))
 		})
 	})
 }

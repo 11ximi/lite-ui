@@ -142,21 +142,21 @@ func Section(cfg Config) {
 
 	// Inline Version checks row: version metadata on left, live status/progress in middle, check button on right.
 	ui.Row().Key("update-check-row").Style(
-		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center),
+		s.Width(s.Fill), s.Padding(11, 14), s.Gap(12), s.Align(s.Center), s.Wrap(true),
 	).Children(func() {
-		ui.Column().Style(s.NoShrink(true), s.Gap(2)).Children(func() {
-			ui.Text(t("Version checks")).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
+		ui.Column().Style(s.MinWidth(140), s.Gap(2)).Children(func() {
+			ui.Text(t("Version checks")).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
 			meta := fmt.Sprintf("%s %s", t("Current version"), st.CurrentVersion)
 			if st.Arch != "" {
 				meta += " · " + st.Arch
 			}
-			ui.Text(meta).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
+			ui.Text(meta).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
 		})
 
 		renderInlineStatus(d, cfg, t)
 
 		components.ActionButton(d, components.ButtonGhost, "update-check", t("Check for updates"), "refresh").
-			Disabled(st.Checking).
+			Disabled(st.Checking || (st.Available && (st.Kind == KindDownloading || st.Kind == KindInstalling))).
 			OnClick(func() {
 				if cfg.OnCheck != nil {
 					cfg.OnCheck()
@@ -167,7 +167,7 @@ func Section(cfg Config) {
 	if st.Available && (st.Kind == KindAvailable || st.Kind == KindReady || st.Kind == KindWaiting) {
 		components.InsetDivider(d)
 		ui.Row().Style(
-			s.Width(s.Fill), s.Padding(11, 14), s.Gap(8), s.Align(s.Center), s.Justify(s.End),
+			s.Width(s.Fill), s.Padding(11, 14), s.Gap(8), s.Align(s.Center), s.Justify(s.End), s.Wrap(true),
 		).Children(func() {
 			switch st.Kind {
 			case KindAvailable:
@@ -333,9 +333,9 @@ func renderSwitchRow(d tokens.Tokens, key, title, desc, switchLabel string, sig 
 		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
 	).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
+			ui.Text(title).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
 			if desc != "" {
-				ui.Text(desc).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
+				ui.Text(desc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
 			}
 		})
 		ui.Switch(sig, "").Key(key).Label(switchLabel).Style(s.NoShrink(true)).OnChange(onChange)

@@ -89,17 +89,22 @@ func TestUpdateSectionTogglesDownloadProgressRollbackAndDiagnostics(t *testing.T
 	}
 	toggleErr = nil
 
+	// While downloading, Check for updates is disabled.
+	chkBtn, ok := tt.AccessByRole(ui.RoleButton, "Check for updates")
+	if !ok || !chkBtn.Disabled {
+		t.Fatalf("expected disabled check button while downloading: ok=%v btn=%+v", ok, chkBtn)
+	}
+
+	// Switch to Available state -> Check enabled, plus Open release page + Download & install.
+	st.Kind = KindAvailable
+	rev.Update(func(v uint64) uint64 { return v + 1 })
+	tt.Frame()
 	if err := tt.Click("Check for updates"); err != nil {
 		t.Fatal(err)
 	}
 	if checked != 1 {
 		t.Fatalf("expected checked=1, got %d", checked)
 	}
-
-	// Switch to Available state -> Open release page + Download & install.
-	st.Kind = KindAvailable
-	rev.Update(func(v uint64) uint64 { return v + 1 })
-	tt.Frame()
 	if err := tt.Click("Open release page"); err != nil {
 		t.Fatal(err)
 	}

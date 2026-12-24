@@ -58,6 +58,19 @@ const (
 	NarrowPagePadding float32 = 16
 )
 
+// Scaled returns a reactive size getter that scales base pixels by the active
+// accessibility TextScale preference (defaulting to 1.0 when unset).
+func Scaled(base float32) func() float32 {
+	c := ui.Current()
+	return func() float32 {
+		scale := c.Preferences().TextScale
+		if scale <= 0 {
+			scale = 1
+		}
+		return base * scale
+	}
+}
+
 // Tokens holds the complete Arc Light/Dark semantic color system.
 type Tokens struct {
 	Dark                                                                 bool
