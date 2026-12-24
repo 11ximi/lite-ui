@@ -411,8 +411,8 @@ const (
 
 	glassPaperLight     float32 = 0.70
 	glassPaperDark      float32 = 0.60
-	glassCardLight      float32 = 0.76
-	glassCardDark       float32 = 0.56
+	glassCardLight      float32 = 0.46
+	glassCardDark       float32 = 0.22
 	glassPanelTintLight float32 = 0.88
 	glassPanelTintDark  float32 = 0.84
 )
