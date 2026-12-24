@@ -11,7 +11,8 @@
 2. **跨应用 100% 相同的独立功能模块**：
    - `setupui`：统一原生 Windows 安装与卸载窗口；
    - `startupui`：Windows 开机自启与静默启动（`--minimized`）即时保存设置行；
-   - `appearanceui`：强调色色板与 `#rrggbb` 输入即时保存选择器；
+   - `appearanceui`：外观模式、强调色色板与界面字体即时保存设置块；
+   - `languageui`：界面语言即时保存切换行；
    - `updateui`：软件更新开关、内联状态/下载进度条与操作按钮块。
 
 ### 严禁放进来的内容
@@ -41,7 +42,8 @@ lite-ui/
 ├── components/    # 轻量 Arc 原语（TitleBarLayout、InsetDivider、ActionButton、IconButton、DangerIconButton、Badge、IconBadge、Notice、ProgressBar）
 ├── setupui/       # 统一原生安装/卸载窗口与 RunWindow 入口
 ├── startupui/     # 即时保存的开机自启 + 静默启动设置行
-├── appearanceui/  # 即时保存的强调色预设色板 + #rrggbb 输入选择器
+├── appearanceui/  # 即时保存的外观模式 + 强调色选择器 + 界面字体选择器
+├── languageui/    # 即时保存的界面语言切换行
 └── updateui/      # 即时保存的软件更新开关、内联状态/进度条与操作区
 ```
 

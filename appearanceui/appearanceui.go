@@ -1,5 +1,5 @@
-// Package appearanceui provides the unified instant-save Accent Color picker
-// (preset swatches + #rrggbb input + apply/reset) built on lite-kit/theme.
+// Package appearanceui provides the unified instant-save Appearance settings
+// trio (ThemeModeRow, AccentPicker, FontPicker) built on lite-kit/theme.
 package appearanceui
 
 import (
@@ -17,26 +17,120 @@ import (
 )
 
 var catalog = kiti18n.New(map[string]string{
-	"Accent color": "强调色",
+	"Color mode": "外观模式",
+	"Follow the system or choose light or dark.": "跟随系统外观，或固定为浅色、深色。",
+	"Follow system": "跟随系统",
+	"Light":         "浅色",
+	"Dark":          "深色",
+	"Accent color":  "强调色",
 	"Overrides the accent; reset restores the theme's own color.": "覆盖全局强调色；重置可恢复主题默认色。",
-	"Accent %s":  "强调色 %s",
-	"Accent hex": "强调色十六进制",
-	"Apply":      "应用",
-	"Reset":      "重置",
+	"Accent %s":      "强调色 %s",
+	"Accent hex":     "强调色十六进制",
+	"Enter #rrggbb":  "请输入 #rrggbb 格式",
+	"Interface font": "界面字体",
+	"Choose an installed font; empty uses the built-in stack.": "选择本机已安装字体；留空使用内置字体栈。",
+	"Built-in font stack": "内置字体栈",
+	"Invalid font name":   "字体名称格式无效",
+	"Apply":               "应用",
+	"Reset":               "重置",
 })
 
-// AccentConfig configures the shared AccentPicker component.
+// ThemeModeConfig configures the shared instant-save ThemeModeRow.
+type ThemeModeConfig struct {
+	Tokens tokens.Tokens
+	Lang   string // "en", "zh", or "zh-CN"
+
+	Title string
+	Desc  string
+
+	// Current returns "system", "light", or "dark".
+	Current  func() string
+	OnChange func(mode string)
+}
+
+// ThemeModeRow renders the canonical Follow system / Light / Dark switcher row.
+func ThemeModeRow(cfg ThemeModeConfig) {
+	d := cfg.Tokens
+	lang := normalizeLang(cfg.Lang)
+	t := func(key string) string { return catalog.Translate(lang, key) }
+
+	title := firstNonEmpty(cfg.Title, t("Color mode"))
+	desc := firstNonEmpty(cfg.Desc, t("Follow the system or choose light or dark."))
+
+	current := "system"
+	if cfg.Current != nil {
+		current = kittheme.Normalize(cfg.Current())
+	}
+
+	ui.Row().Style(
+		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
+			ui.Text(title).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
+			if desc != "" {
+				ui.Text(desc).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
+			}
+		})
+		ui.Row().Key("appearance-mode").Style(
+			s.Height(tokens.ControlHeight), s.Gap(2), s.Padding(2), s.Radius(tokens.ControlRadius),
+			s.Background(d.TrackBg), s.BorderWidth(1), s.BorderColor(d.Line2), s.NoShrink(true),
+		).Children(func() {
+			modes := []struct {
+				id, icon, label string
+			}{
+				{"system", "system", t("Follow system")},
+				{"light", "sun", t("Light")},
+				{"dark", "moon", t("Dark")},
+			}
+			for _, m := range modes {
+				mode := m
+				selected := current == mode.id
+				bg, fg := s.Transparent, d.Text3
+				if selected {
+					bg, fg = d.Surface, d.Text
+					if d.Dark {
+						bg = d.Inset
+					}
+				}
+				btn := ui.ButtonBase().Key(mode.id).Label(mode.label).AccessSelected(selected).Style(
+					s.Height(tokens.ControlHeight-6), s.Padding(0, 8), s.Gap(5), s.Radius(4),
+					s.FontSize(tokens.MetaSize), s.Background(bg), s.TextColor(fg),
+					s.Hover(s.Background(d.HoverSurface), s.TextColor(d.Text)),
+				)
+				btn.Children(func() {
+					if svg := icons.Get(mode.icon); svg != nil {
+						ui.Icon(svg).Style(s.FontSize(tokens.IconXs))
+					}
+					weight := s.FontWeight(500)
+					if selected {
+						weight = s.FontWeight(600)
+					}
+					ui.Text(mode.label).Style(s.SingleLine(true), weight)
+				})
+				btn.OnClick(func() {
+					if cfg.OnChange != nil {
+						cfg.OnChange(mode.id)
+					}
+				})
+			}
+		})
+	})
+}
+
+// AccentConfig configures the shared instant-save AccentPicker component.
 type AccentConfig struct {
 	Tokens tokens.Tokens
 	Lang   string // "en", "zh", or "zh-CN"
 
 	// Optional copy & accessibility overrides.
-	Title      string
-	Desc       string
-	InputLabel string
-	ApplyLabel string
-	ResetLabel string
-	Presets    []string // defaults to kittheme.AccentPresets
+	Title            string
+	Desc             string
+	InputLabel       string
+	ApplyLabel       string
+	ApplyAccessLabel string
+	ResetLabel       string
+	ResetAccessLabel string
+	Presets          []string // defaults to kittheme.AccentPresets
 
 	// Current returns the currently saved normalized #rrggbb accent (or "" for theme default).
 	Current func() string
@@ -57,16 +151,19 @@ type AccentConfig struct {
 func AccentPicker(cfg AccentConfig) {
 	d := cfg.Tokens
 	lang := normalizeLang(cfg.Lang)
+	t := func(key string) string { return catalog.Translate(lang, key) }
 	presets := cfg.Presets
 	if len(presets) == 0 {
 		presets = kittheme.AccentPresets
 	}
 
-	title := firstNonEmpty(cfg.Title, catalog.Translate(lang, "Accent color"))
-	desc := firstNonEmpty(cfg.Desc, catalog.Translate(lang, "Overrides the accent; reset restores the theme's own color."))
-	inputLabel := firstNonEmpty(cfg.InputLabel, catalog.Translate(lang, "Accent hex"))
-	applyLabel := firstNonEmpty(cfg.ApplyLabel, catalog.Translate(lang, "Apply"))
-	resetLabel := firstNonEmpty(cfg.ResetLabel, catalog.Translate(lang, "Reset"))
+	title := firstNonEmpty(cfg.Title, t("Accent color"))
+	desc := firstNonEmpty(cfg.Desc, t("Overrides the accent; reset restores the theme's own color."))
+	inputLabel := firstNonEmpty(cfg.InputLabel, t("Accent hex"))
+	applyLabel := firstNonEmpty(cfg.ApplyLabel, t("Apply"))
+	applyAccess := firstNonEmpty(cfg.ApplyAccessLabel, applyLabel)
+	resetLabel := firstNonEmpty(cfg.ResetLabel, t("Reset"))
+	resetAccess := firstNonEmpty(cfg.ResetAccessLabel, resetLabel)
 
 	readCurrent := func() string {
 		if cfg.Current != nil {
@@ -127,18 +224,18 @@ func AccentPicker(cfg AccentConfig) {
 	}
 
 	current := readCurrent()
-	ui.Column().Style(s.Width(s.Fill), s.Padding(11, 14), s.Gap(10)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(11, 14), s.Gap(8)).Children(func() {
 		ui.Column().Style(s.Gap(2)).Children(func() {
 			ui.Text(title).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
 			if desc != "" {
 				ui.Text(desc).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
 			}
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			for _, hex := range presets {
 				h := hex
 				selected := strings.EqualFold(current, h)
-				label := fmt.Sprintf(catalog.Translate(lang, "Accent %s"), h)
+				label := fmt.Sprintf(t("Accent %s"), h)
 				swatch := ui.ButtonBase().Key("accent-"+h).Label(label).Tooltip(h).AccessSelected(selected).
 					Style(
 						s.Width(22), s.Height(22), s.Radius(tokens.PillRadius), s.Background(s.Hex(h)),
@@ -163,7 +260,7 @@ func AccentPicker(cfg AccentConfig) {
 			raw.OnSubmit(func() { applyHex(draftSig.Peek()) })
 			raw.Key("accent-hex").Label(inputLabel).
 				Style(
-					s.Width(96), s.Height(tokens.ControlHeight), s.Padding(0, 10),
+					s.Width(88), s.Height(tokens.ControlHeight), s.Padding(0, 8),
 					s.Radius(tokens.ControlRadius), s.Background(d.FieldBg),
 					s.BorderWidth(1), s.BorderColor(d.Line2), s.Focused(s.BorderColor(d.Accent)),
 					s.Font(tokens.DefaultMonoFont), s.FontSize(tokens.MetaSize),
@@ -179,12 +276,152 @@ func AccentPicker(cfg AccentConfig) {
 				})
 
 			components.ActionButton(d, components.ButtonSecondary, "apply-accent", applyLabel, "check").
+				Label(applyAccess).
+				Style(s.Padding(0, 8)).
 				OnClick(func() { applyHex(draftSig.Peek()) })
 
 			if current != "" {
 				components.ActionButton(d, components.ButtonGhost, "restore-accent", resetLabel, "refresh").
+					Label(resetAccess).
+					Style(s.Padding(0, 8)).
 					OnClick(func() { applyHex("") })
 			}
+		})
+		ui.Show(func() bool { return invalidSig.Get() }, func() {
+			ui.Text(t("Enter #rrggbb")).Style(s.FontSize(tokens.CaptionSize), s.TextColor(d.Danger))
+		})
+	})
+}
+
+// InstalledFonts resolves and normalizes installed system font family names
+// via MyGo's ui.FontFamilies() and lite-kit/theme.NormalizeFontChoices.
+// Tests can inject listFn to avoid querying OS fonts.
+func InstalledFonts(current string, listFn func() []string) []string {
+	var raw []string
+	if listFn != nil {
+		raw = listFn()
+	} else {
+		for _, f := range ui.FontFamilies() {
+			raw = append(raw, f.Name)
+		}
+	}
+	return kittheme.NormalizeFontChoices(current, raw)
+}
+
+// FontConfig configures the shared instant-save FontPicker row.
+type FontConfig struct {
+	Tokens tokens.Tokens
+	Lang   string // "en", "zh", or "zh-CN"
+
+	Title            string
+	Desc             string
+	Placeholder      string
+	ApplyLabel       string
+	ApplyAccessLabel string
+	ResetLabel       string
+	ResetAccessLabel string
+
+	Current func() string
+	Choices []string
+	Draft   *string
+	Watch   func() uint64
+
+	OnApply   func(fontFamily string)
+	OnInvalid func(raw string)
+}
+
+// FontPicker renders the canonical Interface Font combobox row with Apply and Reset actions.
+func FontPicker(cfg FontConfig) {
+	d := cfg.Tokens
+	lang := normalizeLang(cfg.Lang)
+	t := func(key string) string { return catalog.Translate(lang, key) }
+
+	title := firstNonEmpty(cfg.Title, t("Interface font"))
+	desc := firstNonEmpty(cfg.Desc, t("Choose an installed font; empty uses the built-in stack."))
+	placeholder := firstNonEmpty(cfg.Placeholder, t("Built-in font stack"))
+	applyLabel := firstNonEmpty(cfg.ApplyLabel, t("Apply"))
+	applyAccess := firstNonEmpty(cfg.ApplyAccessLabel, applyLabel+" "+title)
+	resetLabel := firstNonEmpty(cfg.ResetLabel, t("Reset"))
+	resetAccess := firstNonEmpty(cfg.ResetAccessLabel, resetLabel+" "+title)
+
+	readCurrent := func() string {
+		if cfg.Current != nil {
+			return strings.TrimSpace(cfg.Current())
+		}
+		return ""
+	}
+	initDraft := readCurrent()
+	if cfg.Draft != nil {
+		initDraft = *cfg.Draft
+	}
+	draftSig := ui.NewSignal(initDraft)
+	invalidSig := ui.NewSignal(false)
+
+	if cfg.Watch != nil {
+		ui.Watch(cfg.Watch, func(uint64, uint64) {
+			want := readCurrent()
+			if cfg.Draft != nil {
+				want = *cfg.Draft
+			}
+			if draftSig.Peek() != want {
+				draftSig.Set(want)
+				invalidSig.Set(false)
+			}
+		})
+	}
+
+	applyFont := func(raw string) {
+		trimmed := strings.TrimSpace(raw)
+		if !kittheme.ValidFontFamily(trimmed) {
+			invalidSig.Set(true)
+			if cfg.OnInvalid != nil {
+				cfg.OnInvalid(trimmed)
+			}
+			return
+		}
+		invalidSig.Set(false)
+		draftSig.Set(trimmed)
+		if cfg.Draft != nil {
+			*cfg.Draft = trimmed
+		}
+		if cfg.OnApply != nil {
+			cfg.OnApply(trimmed)
+		}
+	}
+
+	current := readCurrent()
+	ui.Column().Style(s.Width(s.Fill), s.Padding(11, 14), s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(16), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
+				ui.Text(title).Style(s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text))
+				if desc != "" {
+					ui.Text(desc).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
+				}
+			})
+			ui.Row().Style(s.NoShrink(true), s.Gap(6), s.Align(s.Center)).Children(func() {
+				cb := ui.Combobox(draftSig, cfg.Choices).Placeholder(placeholder)
+				cb.Key("font-family").Label(title).Style(s.Width(190), s.Height(tokens.ControlHeight)).
+					OnChange(func() {
+						v := draftSig.Peek()
+						if cfg.Draft != nil {
+							*cfg.Draft = v
+						}
+						if kittheme.ValidFontFamily(v) {
+							invalidSig.Set(false)
+						}
+					})
+				components.ActionButton(d, components.ButtonSecondary, "apply-font", applyLabel, "check").
+					Label(applyAccess).
+					OnClick(func() { applyFont(draftSig.Peek()) })
+				if current != "" {
+					components.ActionButton(d, components.ButtonGhost, "restore-font", resetLabel, "refresh").
+						Label(resetAccess).
+						OnClick(func() { applyFont("") })
+				}
+			})
+		})
+		ui.Show(func() bool { return invalidSig.Get() }, func() {
+			ui.Text(t("Invalid font name")).Style(s.FontSize(tokens.CaptionSize), s.TextColor(d.Danger))
 		})
 	})
 }

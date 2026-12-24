@@ -27,7 +27,8 @@
 | `components` | 基于 MyGo 1.0 原生控件的轻量 Arc 样式原语 | `TitleBarLayout`、`InsetDivider`、`ActionButton`、`IconButton`、`DangerIconButton`、`Badge`、`IconBadge`、`Notice`、`ProgressBar` |
 | `setupui` | 统一单表面原生 Windows 安装/卸载窗口：按内容自动定高、内置中英双语、原地升级检测、盘符根目录自动补子目录、开机自启与静默启动联动、细粒度进度更新（不重建整树）、进行中防关闭拦截、同卷快速卸载交接及 `RunWindow` 一键启动 | `Config`、`UI`、`New`、`Engine`、`NewKitEngine`、`RunWindow`、`BrandBitmapIcon`、`LocalizedText` |
 | `startupui` | 统一即时生效的「开机自动启动 + 静默启动（`--minimized`）」设置行，含禁用联动、写入失败自动回滚及 Windows 注册表读写辅助 | `Config`、`Rows`、`RegistryReader`、`RegistryApplier` |
-| `appearanceui` | 统一即时生效的强调色选择器：8 色预设色板（`lite-kit/theme.AccentPresets`）+ `#rrggbb` 等宽输入框 + 合法性校验 + 应用/重置 | `AccentConfig`、`AccentPicker` |
+| `appearanceui` | 统一即时生效的外观三件套：外观模式（跟随系统/浅色/深色）、强调色选择器（8 色预设色板 + `#rrggbb` 输入 + 校验 + 应用/重置）与界面字体选择器（`ui.FontFamilies()` 规范化 + 下拉/输入 + 应用/重置） | `ThemeModeRow`、`AccentPicker`、`FontPicker`、`InstalledFonts` |
+| `languageui` | 统一即时生效的界面语言切换行，支持「跟随系统 / English / 简体中文」三段与「中文 / English」两段两种模式 | `Config`、`Row` |
 | `updateui` | 统一即时生效的软件更新设置块：自动检查 / 自动安装开关 + 内联版本检查与细粒度 `ProgressBar` 下载进度条 + 上下文操作按钮与错误提示 | `State`、`Kind`、`Config`、`Section` |
 
 ## 快速接入示例
@@ -51,13 +52,14 @@ err := setupui.RunWindow(setupui.Config{
 })
 ```
 
-### 2. 即时生效设置模块（`startupui`、`appearanceui`、`updateui`）
+### 2. 即时生效设置模块（`startupui`、`appearanceui`、`languageui`、`updateui`）
 
-三个设置模块均遵循统一的**点击即生效**约定，只需传入当前 `tokens.Tokens`、语言（`"en"` / `"zh-CN"`）与回调：
+四个设置模块均遵循统一的**点击即生效**约定，只需传入当前 `tokens.Tokens`、语言（`"en"` / `"zh-CN"`）与回调：
 
+- **语言切换行**：`languageui.Row(languageui.Config{Tokens: d, Lang: lang, IncludeSystem: true, Current: ..., OnChange: ...})`
 - **开机自启与静默启动**：`startupui.Rows(startupui.Config{Tokens: d, Lang: lang, Enabled: ..., Silent: ..., OnChange: ..., OnError: ...})`
-- **强调色选择器**：`appearanceui.AccentPicker(appearanceui.AccentConfig{Tokens: d, Lang: lang, Current: ..., OnApply: ..., OnInvalid: ...})`
-- **软件更新设置块**：`updateui.Section(updateui.Config{Tokens: d, Lang: lang, State: ..., ProgressSig: ..., StageSig: ..., OnAutoCheck: ..., OnAutoInstall: ..., OnCheck: ..., OnDownload: ..., OnInstall: ..., OnOpenPage: ...})`
+- **外观三件套**：`appearanceui.ThemeModeRow(...)`、`appearanceui.AccentPicker(...)`、`appearanceui.FontPicker(...)`
+- **软件更新设置块**：`updateui.Section(updateui.Config{Tokens: d, Lang: lang, State: ..., ProgressSig: ..., StageSig: ..., OnAutoCheck: ..., OnAutoInstall: ..., OnError: ..., OnCheck: ..., OnDownload: ..., OnInstall: ..., OnOpenPage: ...})`
 
 ## MyGo 版本兼容策略
 

@@ -30,7 +30,7 @@ func formatVerbs(s string) []string {
 // TestBuiltinI18nCatalogsAreClean verifies that every bilingual package in
 // lite-ui has matching fmt format verbs between EN and ZH and zero dead keys.
 func TestBuiltinI18nCatalogsAreClean(t *testing.T) {
-	pkgs := []string{"setupui", "startupui", "appearanceui", "updateui"}
+	pkgs := []string{"setupui", "startupui", "appearanceui", "languageui", "updateui"}
 	for _, pkg := range pkgs {
 		t.Run(pkg, func(t *testing.T) {
 			entries, err := os.ReadDir(pkg)
