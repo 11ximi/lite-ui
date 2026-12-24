@@ -4,6 +4,7 @@ package appearanceui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	kiti18n "github.com/11ximi/lite-kit/i18n"
@@ -32,8 +33,16 @@ var catalog = kiti18n.New(map[string]string{
 	"Built-in font stack": "内置字体栈",
 	"No matching fonts":   "未找到匹配字体",
 	"Invalid font name":   "字体名称格式无效",
-	"Apply":               "应用",
-	"Reset":               "重置",
+	"Window material":     "窗口材质",
+	"Adjust the window shell opacity; the content tint stays readable.": "调节窗口外壳不透明度，内容区保持清晰可读。",
+	"Glass":            "玻璃",
+	"Transparent":      "透明",
+	"Opaque":           "不透明",
+	"Material opacity": "材质不透明度",
+	"Higher opacity keeps text easier to read.": "更高的不透明度让文字更易辨认。",
+	"Adjust Material Opacity":                   "调整材质不透明度",
+	"Apply":                                     "应用",
+	"Reset":                                     "重置",
 })
 
 // ThemeModeConfig configures the shared instant-save ThemeModeRow.
@@ -524,6 +533,137 @@ func FontPicker(cfg FontConfig) {
 		})
 		ui.Show(func() bool { return invalidSig.Get() }, func() {
 			ui.Text(t("Invalid font name")).Style(s.FontSize(tokens.Scaled(tokens.CaptionSize)), s.TextColor(d.Danger))
+		})
+	})
+}
+
+// MaterialConfig configures the shared instant-save Window Material and
+// Material Opacity settings rows.
+type MaterialConfig struct {
+	Tokens tokens.Tokens
+	Lang   string // "en", "zh", or "zh-CN"
+
+	ModeTitle    string
+	ModeDesc     string
+	OpacityTitle string
+	OpacityDesc  string
+	SliderLabel  string
+
+	// Mode returns "glass", "transparent", or "opaque".
+	Mode func() string
+	// Opacity returns a value in [tokens.MaterialMinOpacity, tokens.MaterialMaxOpacity].
+	Opacity func() float64
+	Watch   func() uint64
+
+	OnModeChange    func(mode string)
+	OnOpacityChange func(opacity float64)
+}
+
+// MaterialRows renders the canonical Window Material segmented selector row
+// followed by an inset divider and the linked Material Opacity slider row.
+func MaterialRows(cfg MaterialConfig) {
+	d := cfg.Tokens
+	lang := normalizeLang(cfg.Lang)
+	t := func(key string) string { return catalog.Translate(lang, key) }
+
+	modeTitle := firstNonEmpty(cfg.ModeTitle, t("Window material"))
+	modeDesc := firstNonEmpty(cfg.ModeDesc, t("Adjust the window shell opacity; the content tint stays readable."))
+	opTitle := firstNonEmpty(cfg.OpacityTitle, t("Material opacity"))
+	opDesc := firstNonEmpty(cfg.OpacityDesc, t("Higher opacity keeps text easier to read."))
+	sliderLabel := firstNonEmpty(cfg.SliderLabel, t("Adjust Material Opacity"))
+
+	modes := []string{tokens.MaterialGlass, tokens.MaterialTransparent, tokens.MaterialOpaque}
+	labels := []string{t("Glass"), t("Transparent"), t("Opaque")}
+
+	modeIndex := func() int {
+		cur := tokens.MaterialGlass
+		if cfg.Mode != nil {
+			cur = tokens.NormalizeMaterial(cfg.Mode())
+		}
+		for i, m := range modes {
+			if m == cur {
+				return i
+			}
+		}
+		return 0
+	}
+	readOpacity := func() float64 {
+		if cfg.Opacity != nil {
+			return tokens.ClampMaterialOpacity(cfg.Opacity())
+		}
+		return tokens.MaterialDefaultOpacity
+	}
+
+	modeSig := ui.NewSignal(modeIndex())
+	opSig := ui.NewSignal(readOpacity())
+	if cfg.Watch != nil {
+		ui.Watch(cfg.Watch, func(uint64, uint64) {
+			if idx := modeIndex(); modeSig.Peek() != idx {
+				modeSig.Set(idx)
+			}
+			if op := readOpacity(); opSig.Peek() != op {
+				opSig.Set(op)
+			}
+		})
+	}
+
+	ui.Row().Style(
+		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
+			ui.Text(modeTitle).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
+			if modeDesc != "" {
+				ui.Text(modeDesc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
+			}
+		})
+		ui.Segmented(modeSig, labels...).Key("window-material").Label(modeTitle).
+			Style(s.FontSize(tokens.Scaled(tokens.BodySize))).
+			OnChange(func() {
+				idx := modeSig.Peek()
+				if idx >= 0 && idx < len(modes) && cfg.OnModeChange != nil {
+					cfg.OnModeChange(modes[idx])
+				}
+			})
+	})
+
+	components.InsetDivider(d)
+
+	disabled := func() bool { return modeSig.Get() == 2 }
+	ui.Row().Style(
+		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
+			ui.Text(opTitle).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
+			if opDesc != "" {
+				ui.Text(opDesc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
+			}
+		})
+		ui.Row().Style(s.Width(210), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.StepSlider(opSig, tokens.MaterialMinOpacity, tokens.MaterialMaxOpacity, tokens.MaterialOpacityStep).
+				Key("material-opacity").Label(sliderLabel).
+				Disabled(disabled).AccessDisabled(disabled).
+				Style(s.Grow(1), s.MinWidth(0)).
+				OnChange(func() {
+					v := tokens.ClampMaterialOpacity(opSig.Peek())
+					if opSig.Peek() != v {
+						opSig.Set(v)
+					}
+					if cfg.OnOpacityChange != nil {
+						cfg.OnOpacityChange(v)
+					}
+				})
+			ui.Text(func() string {
+				return fmt.Sprintf("%d%%", int(math.Round(opSig.Get()*100)))
+			}).Style(
+				s.Width(38), s.FontSize(tokens.Scaled(tokens.MetaSize)), s.FontFeatures("tnum"),
+				s.SingleLine(true), s.NoShrink(true),
+				s.TextColor(func() s.Color {
+					if disabled() {
+						return d.Text4
+					}
+					return d.Text3
+				}),
+			)
 		})
 	})
 }

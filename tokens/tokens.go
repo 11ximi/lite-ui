@@ -5,8 +5,10 @@ package tokens
 
 import (
 	"math"
+	"strings"
 
 	kittheme "github.com/11ximi/lite-kit/theme"
+	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -396,21 +398,85 @@ func NeutralGlass(c s.Color, amount float32) s.Color {
 	return out
 }
 
+// Window material modes and readable opacity bounds shared across lite-* apps.
+const (
+	MaterialGlass       = "glass"
+	MaterialTransparent = "transparent"
+	MaterialOpaque      = "opaque"
+
+	MaterialMinOpacity     = 0.50
+	MaterialMaxOpacity     = 0.95
+	MaterialDefaultOpacity = 0.72
+	MaterialOpacityStep    = 0.01
+
+	glassPaperLight     float32 = 0.70
+	glassPaperDark      float32 = 0.60
+	glassCardLight      float32 = 0.76
+	glassCardDark       float32 = 0.56
+	glassPanelTintLight float32 = 0.88
+	glassPanelTintDark  float32 = 0.84
+)
+
+// NormalizeMaterial normalizes a window material setting to "glass", "transparent", or "opaque".
+func NormalizeMaterial(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case MaterialTransparent:
+		return MaterialTransparent
+	case MaterialOpaque:
+		return MaterialOpaque
+	default:
+		return MaterialGlass
+	}
+}
+
+// ClampMaterialOpacity clamps v into [MaterialMinOpacity, MaterialMaxOpacity],
+// defaulting zero/invalid values to MaterialDefaultOpacity.
+func ClampMaterialOpacity(v float64) float64 {
+	if v <= 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+		return MaterialDefaultOpacity
+	}
+	v = min(max(v, MaterialMinOpacity), MaterialMaxOpacity)
+	return math.Round(v*100) / 100
+}
+
+// MaterialStrength maps an opacity in [MaterialMinOpacity, MaterialMaxOpacity] to [0, 1].
+func MaterialStrength(opacity float64) float32 {
+	v := ClampMaterialOpacity(opacity)
+	return float32((v - MaterialMinOpacity) / (MaterialMaxOpacity - MaterialMinOpacity))
+}
+
 // ShellChrome returns the outer shell chrome color for the current window vibrancy state.
 func ShellChrome(c *ui.Context, d Tokens) s.Color {
 	return ShellChromeFor(d, c != nil && c.Vibrancy().Peek())
 }
 
-// ShellChromeFor returns the outer shell chrome color for an explicit vibrancy flag.
+// ShellChromeFor returns the outer shell chrome color for an explicit vibrancy flag
+// using the canonical Glass mode and default opacity (0.72).
 func ShellChromeFor(d Tokens, vibrancy bool) s.Color {
+	return ShellChromeWith(d, MaterialGlass, MaterialDefaultOpacity, vibrancy, false)
+}
+
+// ShellChromeWith computes the outer shell color for the active material mode,
+// opacity slider value, OS vibrancy availability, and Win10 transparent mode support.
+func ShellChromeWith(d Tokens, mode string, opacity float64, vibrancy, allowTransparent bool) s.Color {
 	base := SidebarBase(d.Shell, d.Accent, d.Dark)
-	if vibrancy {
-		glassBase := NeutralGlass(base, 0.85)
-		if d.Dark {
-			return s.RGBA(glassBase.R, glassBase.G, glassBase.B, 0.16)
+	m := NormalizeMaterial(mode)
+	t := MaterialStrength(opacity)
+	switch m {
+	case MaterialGlass:
+		if vibrancy {
+			glassBase := NeutralGlass(base, 0.85)
+			if d.Dark {
+				return s.RGBA(glassBase.R, glassBase.G, glassBase.B, 0.16+0.22*t)
+			}
+			light := Mix(glassBase, s.RGB(255, 255, 255), 0.25)
+			return s.RGBA(light.R, light.G, light.B, 0.54+0.24*t)
 		}
-		light := Mix(glassBase, s.RGB(255, 255, 255), 0.18)
-		return s.RGBA(light.R, light.G, light.B, 0.60)
+	case MaterialTransparent:
+		if allowTransparent {
+			alpha := float32(0.66) + 0.28*t
+			return s.RGBA(base.R, base.G, base.B, alpha)
+		}
 	}
 	return base
 }
@@ -422,14 +488,63 @@ func WorkspacePaneBg(c *ui.Context, d Tokens) s.Color {
 
 // WorkspacePaneBgFor returns the rounded inner Arc workspace card background for an explicit vibrancy flag.
 func WorkspacePaneBgFor(d Tokens, vibrancy bool) s.Color {
-	if vibrancy {
-		base := NeutralGlass(d.WorkspaceBg, 0.88)
+	return WorkspacePaneBgWith(d, MaterialGlass, vibrancy, false)
+}
+
+// WorkspacePaneBgWith computes the inner workspace surface for the active material mode.
+// In Glass mode (with OS vibrancy or Win10 shader fallback), it stays softly translucent
+// (0.60 dark / 0.70 light); in Transparent or Opaque mode it stays opaque for legibility.
+func WorkspacePaneBgWith(d Tokens, mode string, vibrancy, fallbackGlass bool) s.Color {
+	if NormalizeMaterial(mode) == MaterialGlass && (vibrancy || fallbackGlass) {
+		base := NeutralGlass(d.WorkspaceBg, 0.85)
 		if d.Dark {
-			return s.RGBA(base.R, base.G, base.B, 0.52)
+			return s.RGBA(base.R, base.G, base.B, glassPaperDark)
 		}
-		return s.RGBA(base.R, base.G, base.B, 0.64)
+		return s.RGBA(base.R, base.G, base.B, glassPaperLight)
 	}
 	return d.WorkspaceBg
+}
+
+// CardGlassBg returns a translucent frosted card surface when Glass material is
+// active so content cards let the underlying glass breathe instead of punching
+// opaque rectangles out of the workspace.
+func CardGlassBg(d Tokens, mode string, vibrancy, fallbackGlass bool) s.Color {
+	if NormalizeMaterial(mode) == MaterialGlass && (vibrancy || fallbackGlass) {
+		base := NeutralGlass(d.Surface, 0.82)
+		if d.Dark {
+			return s.RGBA(base.R, base.G, base.B, glassCardDark)
+		}
+		return s.RGBA(base.R, base.G, base.B, glassCardLight)
+	}
+	return d.Surface
+}
+
+// PanelGlassMaterial returns the Liquid Glass material used by modals, popovers,
+// and flyouts; returns nil when Opaque or accessibility contrast/transparency
+// preferences disable translucency.
+func PanelGlassMaterial(d Tokens, mode string, reduceTransparency, highContrast bool) ui.Material {
+	if NormalizeMaterial(mode) == MaterialOpaque || reduceTransparency || highContrast {
+		return nil
+	}
+	alpha := glassPanelTintLight
+	if d.Dark {
+		alpha = glassPanelTintDark
+	}
+	return glass.Glass{Tint: d.Surface.Alpha(alpha)}
+}
+
+// FallbackShellMaterial returns a shader-based frosted glass shell material for
+// Windows 10 and Windows 11 21H2 hosts that lack native DWM system backdrops.
+func FallbackShellMaterial(d Tokens, mode string, opacity float64) ui.Material {
+	if NormalizeMaterial(mode) != MaterialGlass {
+		return nil
+	}
+	base := SidebarBase(d.Shell, d.Accent, d.Dark)
+	t := MaterialStrength(opacity)
+	return glass.Glass{
+		Tint:    base.Alpha(0.18 + 0.32*t),
+		Clarity: 0.55 * (1 - t),
+	}
 }
 
 // SettingsGlassBg returns a denser glass background suitable for layered settings panels.

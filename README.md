@@ -21,13 +21,13 @@
 
 | 包名 | 职责说明 | 核心导出 |
 | --- | --- | --- |
-| `tokens` | 基于 `lite-kit/theme` 派生 Arc 浅色/深色完整语义色（内置主题 O(1) 缓存）、WCAG ≥4.5:1 对比度兜底、中性半透明玻璃底色、字号/圆角/控件尺寸及 `ui.Theme` 同步 | `Tokens`、`For`、`ForMode`、`BuildUITheme`、`ApplyTheme`、`Contrast`、`ShellChrome`、`WorkspacePaneBg`、`SettingsGlassBg`、`ModalGlassBg` |
+| `tokens` | 基于 `lite-kit/theme` 派生 Arc 浅色/深色完整语义色（内置主题 O(1) 缓存）、WCAG ≥4.5:1 对比度兜底、`Scaled` 无障碍字号缩放、中性透明玻璃与 Win10 兜底材质辅助、圆角/控件尺寸及 `ui.Theme` 同步 | `Tokens`、`For`、`ForMode`、`Scaled`、`BuildUITheme`、`ApplyTheme`、`Contrast`、`ShellChromeWith`、`WorkspacePaneBgWith`、`CardGlassBg`、`PanelGlassMaterial`、`FallbackShellMaterial` |
 | `motion` | 统一 Arc 缓动曲线、弹簧参数、弹窗/横幅/遮罩进出场过渡，以及遵循系统「减弱动效」偏好的按压缩放 | `EaseStandard`、`EaseOut`、`SpringSmooth`、`ApplyPressScale`、`ModalTransition`、`BackdropTransition`、`ErrorBannerTransition` |
 | `icons` | 线程安全、按需懒解析的 24×24 线形（`1.45px`）SVG 图标库，支持运行期注册扩展 | `Get`、`Has`、`Register`、`Parse` |
 | `components` | 基于 MyGo 1.0 原生控件的轻量 Arc 样式原语 | `TitleBarLayout`、`InsetDivider`、`ActionButton`、`IconButton`、`DangerIconButton`、`Badge`、`IconBadge`、`Notice`、`ProgressBar` |
 | `setupui` | 统一单表面原生 Windows 安装/卸载窗口：按内容自动定高、内置中英双语、原地升级检测、盘符根目录自动补子目录、开机自启与静默启动联动、细粒度进度更新（不重建整树）、进行中防关闭拦截、同卷快速卸载交接及 `RunWindow` 一键启动 | `Config`、`UI`、`New`、`Engine`、`NewKitEngine`、`RunWindow`、`BrandBitmapIcon`、`LocalizedText` |
 | `startupui` | 统一即时生效的「开机自动启动 + 静默启动（`--minimized`）」设置行，含禁用联动、写入失败自动回滚及 Windows 注册表读写辅助 | `Config`、`Rows`、`RegistryReader`、`RegistryApplier` |
-| `appearanceui` | 统一即时生效的外观三件套：外观模式（跟随系统/浅色/深色）、强调色选择器（8 色预设色板 + `#rrggbb` 输入 + 校验 + 应用/重置）与界面字体选择器（`ui.FontFamilies()` 规范化 + 下拉/输入 + 应用/重置） | `ThemeModeRow`、`AccentPicker`、`FontPicker`、`InstalledFonts` |
+| `appearanceui` | 统一即时生效的外观设置套件：外观模式（跟随系统/浅色/深色）、强调色选择器、界面字体选择器与窗口材质/不透明度（玻璃/透明/不透明 + 50%～95% 滑杆） | `ThemeModeRow`、`AccentPicker`、`FontPicker`、`InstalledFonts`、`MaterialRows` |
 | `languageui` | 统一即时生效的界面语言切换行，支持「跟随系统 / English / 简体中文」三段与「中文 / English」两段两种模式 | `Config`、`Row` |
 | `updateui` | 统一即时生效的软件更新设置块：自动检查 / 自动安装开关 + 内联版本检查与细粒度 `ProgressBar` 下载进度条 + 上下文操作按钮与错误提示 | `State`、`Kind`、`Config`、`Section` |
 

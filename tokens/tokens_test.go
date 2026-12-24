@@ -65,6 +65,29 @@ func TestForModeCustomAccentAndGlass(t *testing.T) {
 	if paneOpaque.A != 255 || paneGlass.A >= 255 {
 		t.Fatalf("unexpected workspace pane alpha: opaque=%d glass=%d", paneOpaque.A, paneGlass.A)
 	}
+	cardGlass := CardGlassBg(d, MaterialGlass, true, false)
+	cardOpaque := CardGlassBg(d, MaterialOpaque, true, false)
+	if cardGlass.A >= 255 || cardOpaque.A != 255 {
+		t.Fatalf("unexpected card glass alpha: glass=%d opaque=%d", cardGlass.A, cardOpaque.A)
+	}
+	if PanelGlassMaterial(d, MaterialGlass, false, false) == nil {
+		t.Fatal("expected glass.Glass material for glass mode")
+	}
+	if PanelGlassMaterial(d, MaterialOpaque, false, false) != nil || PanelGlassMaterial(d, MaterialGlass, true, false) != nil {
+		t.Fatal("opaque or reduceTransparency should return nil panel material")
+	}
+	if FallbackShellMaterial(d, MaterialGlass, MaterialDefaultOpacity) == nil || FallbackShellMaterial(d, MaterialOpaque, MaterialDefaultOpacity) != nil {
+		t.Fatal("unexpected Win10 fallback shell material")
+	}
+	if got := ClampMaterialOpacity(0); got != MaterialDefaultOpacity {
+		t.Fatalf("ClampMaterialOpacity(0) = %v", got)
+	}
+	if got := ClampMaterialOpacity(0.1); got != MaterialMinOpacity {
+		t.Fatalf("ClampMaterialOpacity(0.1) = %v", got)
+	}
+	if got := ClampMaterialOpacity(2.0); got != MaterialMaxOpacity {
+		t.Fatalf("ClampMaterialOpacity(2.0) = %v", got)
+	}
 }
 
 func TestBuildUITheme(t *testing.T) {

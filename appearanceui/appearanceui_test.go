@@ -15,6 +15,8 @@ func TestAppearanceSuiteAndDiagnostics(t *testing.T) {
 	mode := "system"
 	accent := ""
 	font := ""
+	matMode := tokens.MaterialGlass
+	matOpacity := tokens.MaterialDefaultOpacity
 	rev := ui.NewSignal(uint64(0))
 	invalidAccent := ""
 	invalidFont := ""
@@ -58,9 +60,24 @@ func TestAppearanceSuiteAndDiagnostics(t *testing.T) {
 					},
 					OnInvalid: func(raw string) { invalidFont = raw },
 				})
+				MaterialRows(MaterialConfig{
+					Tokens:  d,
+					Lang:    "en",
+					Mode:    func() string { return matMode },
+					Opacity: func() float64 { return matOpacity },
+					Watch:   func() uint64 { return rev.Get() },
+					OnModeChange: func(m string) {
+						matMode = m
+						rev.Update(func(v uint64) uint64 { return v + 1 })
+					},
+					OnOpacityChange: func(v float64) {
+						matOpacity = v
+						rev.Update(func(x uint64) uint64 { return x + 1 })
+					},
+				})
 			})
 		})
-	}, 640, 420, ui.TesterOptions{Dark: true})
+	}, 640, 620, ui.TesterOptions{Dark: true})
 	defer tt.Close()
 	tt.Frame()
 
@@ -121,6 +138,27 @@ func TestAppearanceSuiteAndDiagnostics(t *testing.T) {
 	tt.Frame()
 	if font != "" {
 		t.Fatalf("font reset failed: font=%q", font)
+	}
+
+	// Window material segmented switch + opacity slider disable on Opaque.
+	if err := tt.Click("Opaque"); err != nil {
+		t.Fatalf("click Opaque failed: %v", err)
+	}
+	tt.Frame()
+	if matMode != tokens.MaterialOpaque {
+		t.Fatalf("expected opaque mode, got %q", matMode)
+	}
+	slider, ok := tt.AccessByRole(ui.RoleSlider, "Adjust Material Opacity")
+	if !ok || !slider.Disabled {
+		t.Fatalf("expected disabled opacity slider in Opaque mode: ok=%v slider=%+v", ok, slider)
+	}
+	if err := tt.Click("Glass"); err != nil {
+		t.Fatalf("click Glass failed: %v", err)
+	}
+	tt.Frame()
+	slider, ok = tt.AccessByRole(ui.RoleSlider, "Adjust Material Opacity")
+	if !ok || slider.Disabled {
+		t.Fatalf("expected enabled opacity slider in Glass mode: ok=%v slider=%+v", ok, slider)
 	}
 
 	if u, w, s := tt.Untracked(), tt.OwnedWrites(), tt.StaticEffects(); len(u) > 0 || len(w) > 0 || len(s) > 0 {
