@@ -247,11 +247,15 @@ func (u *UI) SetDispatch(fn func(func())) {
 	u.mu.Unlock()
 }
 
-// SetChooseDir updates the folder picker callback.
+// SetChooseDir updates the folder picker callback and refreshes the view if mounted.
 func (u *UI) SetChooseDir(fn func(current string, apply func(string, error))) {
 	u.mu.Lock()
 	u.cfg.ChooseDir = fn
+	mounted := u.ctx != nil
 	u.mu.Unlock()
+	if mounted {
+		u.bump()
+	}
 }
 
 // SetOnClose updates the window close callback.
@@ -360,6 +364,40 @@ func (u *UI) refreshUpgradeLocked(dir string) {
 	u.upgrade = dir != "" && u.cfg.Engine.IsInstalled(dir)
 }
 
+// resolvePickedDir normalizes a directory selected from the OS folder picker.
+// When the user picks a drive root (e.g. D:\) or a parent directory (e.g. D:\Apps)
+// that neither already ends with installDirName nor holds an existing installation,
+// installDirName is appended automatically so loose files are never dumped into a
+// shared folder.
+func resolvePickedDir(picked, installDirName string, isInstalled func(string) bool) (string, error) {
+	clean, err := kitsetup.ResolveInstallDir(picked, installDirName)
+	if err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(installDirName)
+	if name == "" {
+		return clean, nil
+	}
+	if strings.EqualFold(lastPathSegment(clean), name) {
+		return clean, nil
+	}
+	if isInstalled != nil && isInstalled(clean) {
+		return clean, nil
+	}
+	if len(clean) >= 2 && clean[1] == ':' {
+		return strings.TrimRight(clean, `\`) + `\` + name, nil
+	}
+	return filepath.Join(clean, name), nil
+}
+
+func lastPathSegment(p string) string {
+	trimmed := strings.TrimRight(p, `\/`)
+	if i := strings.LastIndexAny(trimmed, `\/`); i >= 0 {
+		return trimmed[i+1:]
+	}
+	return trimmed
+}
+
 func (u *UI) chooseDir() {
 	u.mu.Lock()
 	if u.stage == StageWorking {
@@ -384,7 +422,11 @@ func (u *UI) chooseDir() {
 		if picked == "" {
 			return
 		}
-		clean, err := kitsetup.ResolveInstallDir(picked, u.cfg.InstallDirName)
+		var checkInstalled func(string) bool
+		if u.cfg.Options.Mode == kitsetup.ModeInstall && u.cfg.Engine != nil {
+			checkInstalled = u.cfg.Engine.IsInstalled
+		}
+		clean, err := resolvePickedDir(picked, u.cfg.InstallDirName, checkInstalled)
 		if err != nil {
 			u.mu.Lock()
 			u.errText = tr(u.lang, "Choose a valid install folder.")

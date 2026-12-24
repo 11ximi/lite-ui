@@ -216,18 +216,41 @@ func TestUpgradeDirectoryPickerAndLanguageToggle(t *testing.T) {
 		t.Fatalf("invalid folder should be rejected: dir=%q err=%q", u.TargetDir(), u.ErrorText())
 	}
 
-	// Pick fresh dir -> switches back to fresh install.
+	// Pick fresh parent dir -> appends InstallDirName and switches back to fresh install.
 	if err := tt.Click("Change…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	pickerCB(fresh, nil)
 	tt.Frame()
-	if u.IsUpgrade() || u.TargetDir() != fresh || !tt.HasText("Install Lite Music") {
-		t.Fatalf("fresh dir did not switch mode: upgrade=%v dir=%q", u.IsUpgrade(), u.TargetDir())
+	wantFresh := filepath.Join(fresh, "LiteMusic")
+	if u.IsUpgrade() || u.TargetDir() != wantFresh || !tt.HasText("Install Lite Music") {
+		t.Fatalf("fresh dir did not append app subdir or switch mode: upgrade=%v dir=%q want=%q", u.IsUpgrade(), u.TargetDir(), wantFresh)
 	}
 
-	// Drive root resolves to <root>/LiteMusic.
+	// Pick dir already ending with InstallDirName -> does not double-append.
+	if err := tt.Click("Change…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	pickerCB(wantFresh, nil)
+	tt.Frame()
+	if u.TargetDir() != wantFresh {
+		t.Fatalf("picking existing app subdir doubled folder: got %q want %q", u.TargetDir(), wantFresh)
+	}
+
+	// Pick existing custom installed dir -> keeps exact dir and switches back to upgrade.
+	if err := tt.Click("Change…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	pickerCB(existing, nil)
+	tt.Frame()
+	if !u.IsUpgrade() || u.TargetDir() != existing {
+		t.Fatalf("picking existing custom install dir failed: upgrade=%v dir=%q want=%q", u.IsUpgrade(), u.TargetDir(), existing)
+	}
+
+	// Drive root resolves to <root>/LiteMusic (plus Windows D:\ check on all platforms).
 	if err := tt.Click("Change…"); err != nil {
 		t.Fatal(err)
 	}
@@ -240,6 +263,15 @@ func TestUpgradeDirectoryPickerAndLanguageToggle(t *testing.T) {
 	tt.Frame()
 	if u.TargetDir() != filepath.Join(root, "LiteMusic") {
 		t.Fatalf("drive root not resolved: got %q", u.TargetDir())
+	}
+	if got, err := resolvePickedDir(`D:\`, "LiteWsl", nil); err != nil || got != `D:\LiteWsl` {
+		t.Fatalf("resolvePickedDir(D:\\) = %q, %v", got, err)
+	}
+	if got, err := resolvePickedDir(`D:\Apps`, "LiteWsl", nil); err != nil || got != `D:\Apps\LiteWsl` {
+		t.Fatalf("resolvePickedDir(D:\\Apps) = %q, %v", got, err)
+	}
+	if got, err := resolvePickedDir(`D:\Apps\LiteWsl`, "LiteWsl", nil); err != nil || got != `D:\Apps\LiteWsl` {
+		t.Fatalf("resolvePickedDir(D:\\Apps\\LiteWsl) = %q, %v", got, err)
 	}
 
 	// Toggle language EN -> ZH -> EN.

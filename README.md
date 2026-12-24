@@ -63,14 +63,14 @@ err := setupui.RunWindow(setupui.Config{
 
 ## MyGo 版本兼容策略
 
-`lite-ui/go.mod` 刻意锁定在各 `lite-*` 应用中最低兼容的 MyGo 1.0 版本（当前为 `v1.0.0-beta.13`），且只使用最核心稳定的保留式 UI 原语（`Row`、`Column`、`Box`、`Text`、`TextInputBase`、`Switch`、`ButtonBase`、`ProgressBar`、`Spinner`、`Icon`、`Image`、`Signal`、`Watch`、`DynamicOn`）。在 Go MVS 机制下，使用更新版本 MyGo（例如 `beta.14`）的应用可以独立升级，不会被 `lite-ui` 卡住。
+`lite-ui/go.mod` 与所有 `lite-*` 应用统一对齐到 `v1.0.0-beta.15`，且只使用最核心稳定的保留式 UI 原语（`Row`、`Column`、`Box`、`Text`、`TextInputBase`、`Switch`、`ButtonBase`、`ProgressBar`、`Spinner`、`Icon`、`Image`、`Signal`、`Watch`、`DynamicOn`）。在 Go MVS 机制下，若未来有应用升级到更高版本 MyGo，也可平滑向上兼容。
 
 ## 本地验证命令
 
 ```sh
 test -z "$(gofmt -l .)"
 go vet ./...
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet .
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 vet .
 CGO_ENABLED=0 go test -count=1 ./...
 CGO_ENABLED=1 go test -race -count=1 ./...
 ```

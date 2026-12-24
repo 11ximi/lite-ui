@@ -1,10 +1,10 @@
 module github.com/11ximi/lite-ui
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/11ximi/lite-kit v0.5.0
-	github.com/egoist/mygo v1.0.0-beta.13
+	github.com/egoist/mygo v1.0.0-beta.15
 )
 
 require (
@@ -13,7 +13,6 @@ require (
 	github.com/go-text/typesetting v0.3.5 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
 	golang.org/x/image v0.46.0 // indirect
-	golang.org/x/net v0.59.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 )

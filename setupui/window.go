@@ -41,32 +41,15 @@ func RunWindow(cfg Config) error {
 		alive.Store(true)
 
 		vib := mygo.VibrancyNone
-		bg := ""
 		if kitplatform.SupportsSystemMaterial() {
 			vib = mygo.VibrancyAcrylic
-			bg = "#00000000"
 		}
 
-		w, h := u.PreferredWindowSize()
-		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:           title,
-			TitleBarStyle:   mygo.TitleBarHidden,
-			TitleBarHeight:  int(tokens.TitleBarHeight),
-			Width:           w,
-			Height:          h,
-			DisableResize:   true,
-			DisableMaximize: true,
-			Vibrancy:        vib,
-			Transparent:     vib != mygo.VibrancyNone,
-			BackgroundColor: bg,
-			Content:         ui.View(u.View),
-		})
-		if len(cfg.WindowIcon) > 0 {
-			_ = win.SetIcon(cfg.WindowIcon)
-		}
-
+		// Wire callbacks before NewWindow mounts u.View() so the folder-picker
+		// ("Change…") button starts enabled on the very first frame.
+		var win *mygo.Window
 		u.SetDispatch(func(fn func()) {
-			if !alive.Load() {
+			if !alive.Load() || win == nil {
 				return
 			}
 			win.Update(func() {
@@ -88,7 +71,7 @@ func RunWindow(cfg Config) error {
 				if len(paths) > 0 {
 					picked = paths[0]
 				}
-				if !alive.Load() {
+				if !alive.Load() || win == nil {
 					return
 				}
 				win.Update(func() {
@@ -102,6 +85,29 @@ func RunWindow(cfg Config) error {
 			alive.Store(false)
 			mygo.App.Quit()
 		})
+
+		// Keep WS_THICKFRAME (do not set DisableResize) and lock dimensions via
+		// Min/MaxWidth & Min/MaxHeight + DisableMaximize instead. On Windows 11,
+		// TitleBarHidden + VibrancyAcrylic without WS_THICKFRAME causes DWM to
+		// paint native caption buttons behind MyGo's caption controls (ghosting).
+		w, h := u.PreferredWindowSize()
+		win = mygo.NewWindow(mygo.WindowOptions{
+			Title:           title,
+			TitleBarStyle:   mygo.TitleBarHidden,
+			TitleBarHeight:  int(tokens.TitleBarHeight),
+			Width:           w,
+			Height:          h,
+			MinWidth:        w,
+			MinHeight:       h,
+			MaxWidth:        w,
+			MaxHeight:       h,
+			DisableMaximize: true,
+			Vibrancy:        vib,
+			Content:         ui.View(u.View),
+		})
+		if len(cfg.WindowIcon) > 0 {
+			_ = win.SetIcon(cfg.WindowIcon)
+		}
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if u.PreventClose() {
 				e.PreventDefault()
