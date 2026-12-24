@@ -1,53 +1,53 @@
-# AGENTS.md — lite-ui
+# AGENTS.md — lite-ui 开发规范
 
-Engineering conventions, architectural guardrails, and verification rules for AI agents and contributors working on `github.com/11ximi/lite-ui`.
+本文件约定 `github.com/11ximi/lite-ui` 的架构边界、编码纪律与发布验证清单，供 AI 助手与协作者遵循。
 
-## 1. Repository Role & Hard Boundaries
+## 1. 仓库定位与红线
 
-`lite-ui` is the shared **MyGo 1.0 native UI** layer for `lite-*` desktop apps (`lite-music`, `lite-wsl`, etc.), paired with the pure-Go [`lite-kit`](https://github.com/11ximi/lite-kit) foundation.
+`lite-ui` 是 `lite-*` 桌面应用（`lite-music`、`lite-wsl` 等）共享的 **MyGo 1.0 原生 UI 层**，与纯 Go 底座 [`lite-kit`](https://github.com/11ximi/lite-kit) 分工协作。
 
-### What belongs here
-1. **Brand design system**: `tokens` (Arc Light/Dark tokens, contrast guards, neutral glass), `motion` (Arc curves/transitions), `icons` (24×24 stroke=1.45 lazy SVG registry), `components` (thin Arc styling helpers).
-2. **100%-identical standalone cross-app experiences**:
-   - `setupui`: unified native Windows installer & uninstaller window.
-   - `startupui`: Windows autostart + silent-start (`--minimized`) instant-save settings rows.
-   - `appearanceui`: accent color swatches + `#rrggbb` input instant-save picker.
-   - `updateui`: software updates toggles + inline version check & download progress block.
+### 允许放进来的内容
+1. **品牌设计体系**：`tokens`（Arc 浅/深语义色、对比度兜底、中性玻璃表面）、`motion`（动效曲线与过渡）、`icons`（24×24 线宽 1.45 懒解析 SVG 图标库）、`components`（轻量 Arc 样式原语）。
+2. **跨应用 100% 相同的独立功能模块**：
+   - `setupui`：统一原生 Windows 安装与卸载窗口；
+   - `startupui`：Windows 开机自启与静默启动（`--minimized`）即时保存设置行；
+   - `appearanceui`：强调色色板与 `#rrggbb` 输入即时保存选择器；
+   - `updateui`：软件更新开关、内联状态/下载进度条与操作按钮块。
 
-### What must NEVER be added here
-- **No pure-Go business logic**: put OS integration, registry, packaging, i18n engine, updater state machines, or atomic file I/O in `lite-kit`, not `lite-ui`.
-- **No framework-duplicating wrappers**: never wrap MyGo 1.0 built-in widgets (`Tabs`, `Table`, `Select`, `Combobox`, `Dialog`, `CommandPalette`, `Toast`) just to invent a private widget hierarchy. Style official widgets through `tokens.ApplyTheme`.
-- **No app-specific state containers**: every exported component/window must be configured via plain Go structs, callbacks, and `*ui.Signal` bindings — never coupled to a specific consumer app's global store.
+### 严禁放进来的内容
+- **禁止放纯 Go 非 UI 逻辑**：操作系统集成、注册表底层、安装引擎、打包、i18n 引擎、更新状态机、原子写盘等一律放在 `lite-kit`，不得塞进 `lite-ui`。
+- **禁止重复包装 MyGo 1.0 标准控件**：不要为 `Tabs`、`Table`、`Select`、`Combobox`、`Dialog`、`CommandPalette`、`Toast` 等已有官方控件再造一层私有组件库；统一外观优先通过 `tokens.ApplyTheme` 注入 `ui.Theme`。
+- **禁止绑定具体应用的状态容器**：所有导出组件与窗口都必须通过普通 Go `Config` 结构体、回调函数和 `*ui.Signal` 注入，不得耦合任何单一应用的全局 `App` / `settings` 结构。
 
-## 2. Design & Interaction Contracts
+## 2. 设计与交互规范
 
-- **Instant-save everywhere**: shared settings modules (`startupui`, `appearanceui`, `updateui`) always apply changes immediately on click/submit. On failure (e.g., Windows registry write denied), revert the UI switch back to the authoritative state and report via `OnError`.
-- **MyGo 1.0 retained-mode discipline**:
-  - Views run once; bind changing values with signals or getter closures instead of rebuilding whole subtrees.
-  - High-frequency updates (such as installer file-copy progress in `setupui` or update download progress in `updateui`) must update fine-grained `*ui.Signal`s only and MUST NOT trigger `ui.DynamicOn` tree rebuilds.
-  - Respect `c.Preferences().ReduceMotion` (via `motion.ApplyPressScale`) and `c.Vibrancy()`.
-  - Keep `mygo vet .` at **0 findings** at all times.
-- **Built-in bilingual i18n**: every user-facing string in `setupui`, `startupui`, `appearanceui`, and `updateui` uses `lite-kit/i18n.Catalog` (English source keys → Simplified Chinese) with matching `fmt` format verbs. Always verify rendered text contains no `%!(` format errors.
-- **Accessibility**: every interactive switch/button/input/progress bar must carry a clear `.Label(...)` (and `.AccessDisabled` / `.AccessSelected` where applicable) so headless `ui.NewTester` and screen readers can target controls reliably.
-- **MyGo version discipline**: keep `go.mod` on the lowest compatible MyGo 1.0 release used across `lite-*` apps unless a newer MyGo API is strictly required; avoid unstable/experimental APIs so consumers can upgrade MyGo independently.
+- **统一即时生效（点击即保存）**：所有共享设置模块（`startupui`、`appearanceui`、`updateui`）默认采用点击/提交即刻生效保存模型；若底层写入失败（例如 Windows 注册表无权限），必须将开关自动回滚到真实状态并通过 `OnError` 回调通知宿主弹出提示。
+- **遵循 MyGo 1.0 保留式 UI 纪律**：
+  - 视图函数只执行一次，变化状态通过 `*ui.Signal` 或 getter 绑定驱动，不在视图体里直接读取会变化的信号。
+  - 高频状态更新（例如 `setupui` 的文件复制进度、`updateui` 的更新包下载进度）**必须只更新细粒度信号**，禁止触发 `ui.DynamicOn` 整树重建。
+  - 动效必须尊重系统「减弱动效」偏好（通过 `motion.ApplyPressScale`），透明材质必须兼容 `c.Vibrancy()` 开关两种状态。
+  - 任何修改后都必须保持 `mygo vet .` **零警告**。
+- **内置中英双语 i18n**：`setupui`、`startupui`、`appearanceui`、`updateui` 的用户可见文案全部通过 `lite-kit/i18n.Catalog` 管理（英文源文 → 简体中文），中英文格式占位符（如 `%s`）必须严格一一对应，测试须确保渲染结果中不出现 `%!(`。
+- **可访问性与测试定位**：每个交互控件（开关、按钮、输入框、进度条）都必须带明确的 `.Label(...)`（以及必要的 `.AccessDisabled` / `.AccessSelected`），确保 `ui.NewTester` 无头测试和读屏软件能稳定定位。
+- **MyGo 版本约束**：`go.mod` 保持在各消费端应用中最低兼容的 MyGo 1.0 版本，避免依赖实验性或未稳定 API，以免卡住下游应用独立升级。
 
-## 3. Package Layout
+## 3. 目录结构
 
 ```text
 lite-ui/
-├── tokens/        # Arc Light/Dark semantic tokens (cached canonical palettes), glass helpers, ui.Theme
-├── motion/        # Easing curves, springs, enter/exit transitions, ReduceMotion press-scale
-├── icons/         # Thread-safe lazy-parsed 24×24 SVG icon registry
-├── components/    # Thin Arc primitives (TitleBar, WorkspaceCard, OptionCard/Row, ActionButton, ProgressBar, Notice, Badge)
-├── setupui/       # Unified native installer & uninstaller window + RunWindow
-├── startupui/     # Instant-save Windows autostart + silent-start settings rows
-├── appearanceui/  # Instant-save accent preset swatches + #rrggbb hex picker
-└── updateui/      # Instant-save software updates toggles, inline status/progress & actions
+├── tokens/        # Arc 浅/深语义令牌（内置主题 O(1) 缓存）、玻璃表面、ui.Theme 同步
+├── motion/        # 缓动曲线、弹簧、进出场过渡、遵循减弱动效的按压缩放
+├── icons/         # 线程安全懒解析 24×24 线形 SVG 图标库
+├── components/    # 轻量 Arc 原语（TitleBar、WorkspaceCard、OptionCard/Row、ActionButton、ProgressBar、Notice、Badge）
+├── setupui/       # 统一原生安装/卸载窗口与 RunWindow 入口
+├── startupui/     # 即时保存的开机自启 + 静默启动设置行
+├── appearanceui/  # 即时保存的强调色预设色板 + #rrggbb 输入选择器
+└── updateui/      # 即时保存的软件更新开关、内联状态/进度条与操作区
 ```
 
-## 4. Mandatory Verification Before Commit / Tag
+## 4. 提交与发版前必跑验证
 
-Run every check below; all must pass with zero warnings:
+每次改动提交或打 tag 前，必须全部通过以下检查：
 
 ```sh
 gofmt -w .
@@ -58,24 +58,26 @@ CGO_ENABLED=0 go test -count=1 ./...
 CGO_ENABLED=1 go test -race -count=1 ./...
 ```
 
-And verify 6-platform cross-compilation (`CGO_ENABLED=0`):
+并验证 6 个桌面目标平台无 cgo 交叉编译通过：
+
 ```sh
 for target in windows/amd64 windows/arm64 darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
   GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build ./...
 done
 ```
 
-For visual changes to `setupui`, also export and inspect headless preview PNGs:
+凡涉及 `setupui` 视觉布局修改，必须导出无头预览图并逐张目检确认：
+
 ```sh
 LITE_UI_PREVIEW_DIR=/tmp/lite-ui-previews go test -run TestExportPreviews ./setupui
 ```
 
-Note in handoffs that headless `ui.NewTester` tests do not cover real Windows/macOS GPU rendering, native DWM rounded corners/Acrylic vibrancy, or OS file-picker round trips.
+在交付说明中须如实注明：Linux 无头 `ui.NewTester` 测试无法覆盖 Windows/macOS 真机 GPU 渲染、原生 DWM 圆角与 Acrylic 材质观感以及系统原生目录选择弹窗的实机往返。
 
-## 5. Release Checklist
+## 5. 发版流程
 
-1. Ensure all checks above pass and `README.md` matches the current exported packages.
-2. Commit cleanly to `main` and push.
-3. Tag a semantic version (`v0.x.y`) and push the tag (`git push origin v0.x.y`).
-4. Confirm GitHub Actions CI is green on both `main` and the tag before bumping consumer repos (`lite-wsl`, `lite-music`).
-5. When bumping consumer repos, update `THIRD_PARTY_NOTICES.txt` in `lite-wsl` to match `go.mod`.
+1. 确认上述全部验证通过，且 `README.md` 与当前导出的包保持一致。
+2. 整理干净提交并推送到 `main`。
+3. 按语义化版本打 tag（`v0.x.y`）并推送（`git push origin v0.x.y`）。
+4. 确认 GitHub Actions CI 在 `main` 和对应 tag 上均变绿后，再升级下游应用（`lite-wsl`、`lite-music`）。
+5. 升级 `lite-wsl` 时，务必同步更新其 `THIRD_PARTY_NOTICES.txt` 中的 `github.com/11ximi/lite-ui` 版本号。

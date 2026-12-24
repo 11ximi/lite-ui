@@ -1,38 +1,38 @@
 # lite-ui
 
-Shared **MyGo 1.0** native UI design system and cross-app standalone UI modules for `lite-*` desktop applications (`lite-music`, `lite-wsl`, etc.).
+面向 `lite-*` 桌面应用家族（`lite-music`、`lite-wsl` 等）的 **MyGo 1.0 原生 UI 设计体系与跨应用共享功能模块**。
 
-`lite-ui` sits directly above the pure-Go, zero-MyGo foundation in [`lite-kit`](https://github.com/11ximi/lite-kit) (`theme`, `i18n`, `setup`, `platform`, `updater`) so that:
-- `lite-kit` stays pure Go (`CGO_ENABLED=0`) and completely insulated from UI framework upgrades.
-- `lite-ui` owns the **Lite brand visual language** and **100%-identical standalone cross-app features** (native installer/uninstaller, startup/silent-start rows, accent color picker, software updates panel) so every `lite-*` app looks and behaves like part of the same family.
+`lite-ui` 构建在纯 Go、零 MyGo 依赖的底层基础库 [`lite-kit`](https://github.com/11ximi/lite-kit)（`theme`、`i18n`、`setup`、`platform`、`updater`）之上，目的是：
+- 让 `lite-kit` 始终保持纯 Go（`CGO_ENABLED=0`），完全不受 UI 框架升级影响；
+- 让 `lite-ui` 承载 **Lite 家族统一的品牌视觉语言** 与 **跨应用 100% 相同的独立功能模块**（安装/卸载程序、开机自启与静默启动、强调色选择器、软件更新面板），确保不同应用拥有一致的外观与交互体验。
 
-## Scope & Boundary Rules
+## 定位与边界原则
 
-To avoid duplicating MyGo 1.0's own widget library or becoming a maintenance bottleneck as MyGo evolves:
+为了避免重蹈「重复造 MyGo 官方轮子」的覆辙，让仓库长期可控、不被框架升级淘汰，`lite-ui` 严格遵守以下边界：
 
-- **Belongs in `lite-ui`**:
-  - Brand design language (`tokens`, `motion`, `icons`) and thin Arc styling primitives (`components`).
-  - Independent, 100%-identical cross-app feature blocks with instant-save semantics (`setupui`, `startupui`, `appearanceui`, `updateui`).
-- **Does NOT belong in `lite-ui`**:
-  - Generic wrapper widgets duplicating MyGo 1.0 built-ins (`Tabs`, `Table`, `Select`, `Combobox`, `DialogFramework`, etc.) — style official widgets via `tokens.ApplyTheme` instead.
-  - App-specific business pages (music player, lyrics, WSL distro management, `.wslconfig` editor) or global app state management.
+- **应该放进 `lite-ui` 的内容**：
+  - Lite 家族品牌视觉规范：`tokens`（色彩/玻璃/字号/圆角）、`motion`（动效曲线与过渡）、`icons`（统一线宽图标集），以及极薄的 Arc 样式辅助原语（`components`）。
+  - 跨应用 100% 相同的独立功能块，且统一采用**即时生效（点击即保存）**交互模型：`setupui`、`startupui`、`appearanceui`、`updateui`。
+- **不放进 `lite-ui` 的内容**：
+  - 对 MyGo 1.0 已有标准控件（如 `Tabs`、`Table`、`Select`、`Combobox`、`Dialog`、`CommandPalette` 等）做二次私有封装——标准控件应通过 `tokens.ApplyTheme` 统一换肤，而不是包壳。
+  - 具体应用的业务页面（播放器、桌面歌词、WSL 发行版管理、`.wslconfig` 编辑器）或全局状态容器。
 
-## Packages
+## 包一览
 
-| Package | Purpose | Key Exports |
+| 包名 | 职责说明 | 核心导出 |
 | --- | --- | --- |
-| `tokens` | Arc Light/Dark semantic tokens derived from `lite-kit/theme` (with O(1) cached canonical palettes), WCAG ≥4.5:1 contrast helpers, neutral glass surfaces, typography/radius/control metrics, and `ui.Theme` sync | `Tokens`, `For`, `ForMode`, `BuildUITheme`, `ApplyTheme`, `Contrast`, `ShellChrome`, `WorkspacePaneBg`, `SettingsGlassBg`, `ModalGlassBg` |
-| `motion` | Canonical Arc easing curves, springs, reusable enter/exit transitions, and `ReduceMotion`-aware press-scale feedback | `EaseStandard`, `EaseOut`, `SpringSmooth`, `ApplyPressScale`, `ModalTransition`, `BackdropTransition`, `ErrorBannerTransition` |
-| `icons` | Shared lazy-parsed 24×24 stroke (`1.45px`) SVG icon registry with thread-safe runtime extension | `Get`, `Has`, `Register`, `Parse` |
-| `components` | Thin Arc styling helpers built on MyGo 1.0 primitives | `TitleBar`, `TitleBarLayout`, `WorkspaceCard`, `Card`, `OptionCard`, `OptionRow`, `InsetDivider`, `ActionButton`, `IconButton`, `DangerIconButton`, `Badge`, `IconBadge`, `HeroHeader`, `Notice`, `ProgressBar` |
-| `setupui` | Unified single-surface native Windows installer & uninstaller window powered by `lite-kit/setup` (content-fitted sizing, built-in EN/ZH i18n, upgrade detection, drive-root resolution, autostart + silent-start toggles, fine-grained progress updates, close guard, `HandOffUninstall`, one-call `RunWindow`) | `Config`, `UI`, `New`, `Engine`, `NewKitEngine`, `RunWindow`, `BrandBitmapIcon`, `LocalizedText` |
-| `startupui` | Unified instant-save Windows startup + silent-start (`--minimized`) settings rows with automatic disable coupling and write-failure rollback | `Config`, `Rows`, `RegistryReader`, `RegistryApplier` |
-| `appearanceui` | Unified instant-save Accent Color picker (8 `lite-kit/theme.AccentPresets` swatches, `#rrggbb` monospace input, live validation, Apply/Reset) | `AccentConfig`, `AccentPicker` |
-| `updateui` | Unified instant-save Software Updates settings rows (Automatic checks, Automatic install, inline Version checks with spinner / fine-grained `ProgressBar` / ready / waiting / rollback states, contextual actions, inline error notice) | `State`, `Kind`, `Config`, `Section` |
+| `tokens` | 基于 `lite-kit/theme` 派生 Arc 浅色/深色完整语义色（内置主题 O(1) 缓存）、WCAG ≥4.5:1 对比度兜底、中性半透明玻璃底色、字号/圆角/控件尺寸及 `ui.Theme` 同步 | `Tokens`、`For`、`ForMode`、`BuildUITheme`、`ApplyTheme`、`Contrast`、`ShellChrome`、`WorkspacePaneBg`、`SettingsGlassBg`、`ModalGlassBg` |
+| `motion` | 统一 Arc 缓动曲线、弹簧参数、弹窗/横幅/遮罩进出场过渡，以及遵循系统「减弱动效」偏好的按压缩放 | `EaseStandard`、`EaseOut`、`SpringSmooth`、`ApplyPressScale`、`ModalTransition`、`BackdropTransition`、`ErrorBannerTransition` |
+| `icons` | 线程安全、按需懒解析的 24×24 线形（`1.45px`）SVG 图标库，支持运行期注册扩展 | `Get`、`Has`、`Register`、`Parse` |
+| `components` | 基于 MyGo 1.0 原生控件的轻量 Arc 样式原语 | `TitleBar`、`TitleBarLayout`、`WorkspaceCard`、`Card`、`OptionCard`、`OptionRow`、`InsetDivider`、`ActionButton`、`IconButton`、`DangerIconButton`、`Badge`、`IconBadge`、`HeroHeader`、`Notice`、`ProgressBar` |
+| `setupui` | 统一单表面原生 Windows 安装/卸载窗口：按内容自动定高、内置中英双语、原地升级检测、盘符根目录自动补子目录、开机自启与静默启动联动、细粒度进度更新（不重建整树）、进行中防关闭拦截、同卷快速卸载交接及 `RunWindow` 一键启动 | `Config`、`UI`、`New`、`Engine`、`NewKitEngine`、`RunWindow`、`BrandBitmapIcon`、`LocalizedText` |
+| `startupui` | 统一即时生效的「开机自动启动 + 静默启动（`--minimized`）」设置行，含禁用联动、写入失败自动回滚及 Windows 注册表读写辅助 | `Config`、`Rows`、`RegistryReader`、`RegistryApplier` |
+| `appearanceui` | 统一即时生效的强调色选择器：8 色预设色板（`lite-kit/theme.AccentPresets`）+ `#rrggbb` 等宽输入框 + 合法性校验 + 应用/重置 | `AccentConfig`、`AccentPicker` |
+| `updateui` | 统一即时生效的软件更新设置块：自动检查 / 自动安装开关 + 内联版本检查与细粒度 `ProgressBar` 下载进度条 + 上下文操作按钮与错误提示 | `State`、`Kind`、`Config`、`Section` |
 
-## Quick Usage
+## 快速接入示例
 
-### 1. Native Installer / Uninstaller (`setupui`)
+### 1. 原生安装 / 卸载程序（`setupui`）
 
 ```go
 err := setupui.RunWindow(setupui.Config{
@@ -51,19 +51,19 @@ err := setupui.RunWindow(setupui.Config{
 })
 ```
 
-### 2. Instant-Save Settings Blocks (`startupui`, `appearanceui`, `updateui`)
+### 2. 即时生效设置模块（`startupui`、`appearanceui`、`updateui`）
 
-All three modules follow the same **instant-save (click-to-apply)** contract and accept `tokens.Tokens` + `Lang` (`"en"` / `"zh-CN"`):
+三个设置模块均遵循统一的**点击即生效**约定，只需传入当前 `tokens.Tokens`、语言（`"en"` / `"zh-CN"`）与回调：
 
-- `startupui.Rows(startupui.Config{Tokens: d, Lang: lang, Enabled: ..., Silent: ..., OnChange: ..., OnError: ...})`
-- `appearanceui.AccentPicker(appearanceui.AccentConfig{Tokens: d, Lang: lang, Current: ..., OnApply: ..., OnInvalid: ...})`
-- `updateui.Section(updateui.Config{Tokens: d, Lang: lang, State: ..., ProgressSig: ..., StageSig: ..., OnAutoCheck: ..., OnAutoInstall: ..., OnCheck: ..., OnDownload: ..., OnInstall: ..., OnOpenPage: ...})`
+- **开机自启与静默启动**：`startupui.Rows(startupui.Config{Tokens: d, Lang: lang, Enabled: ..., Silent: ..., OnChange: ..., OnError: ...})`
+- **强调色选择器**：`appearanceui.AccentPicker(appearanceui.AccentConfig{Tokens: d, Lang: lang, Current: ..., OnApply: ..., OnInvalid: ...})`
+- **软件更新设置块**：`updateui.Section(updateui.Config{Tokens: d, Lang: lang, State: ..., ProgressSig: ..., StageSig: ..., OnAutoCheck: ..., OnAutoInstall: ..., OnCheck: ..., OnDownload: ..., OnInstall: ..., OnOpenPage: ...})`
 
-## MyGo Compatibility
+## MyGo 版本兼容策略
 
-`lite-ui/go.mod` intentionally pins the lowest compatible MyGo 1.0 beta (`v1.0.0-beta.13`) and relies only on core stable retained-mode APIs (`Row`, `Column`, `Box`, `Text`, `TextInputBase`, `Switch`, `ButtonBase`, `ProgressBar`, `Spinner`, `Icon`, `Image`, `Signal`, `Watch`, `DynamicOn`). Under Go MVS, consumer apps on newer MyGo versions (e.g. `beta.14`) upgrade independently without being blocked by `lite-ui`.
+`lite-ui/go.mod` 刻意锁定在各 `lite-*` 应用中最低兼容的 MyGo 1.0 版本（当前为 `v1.0.0-beta.13`），且只使用最核心稳定的保留式 UI 原语（`Row`、`Column`、`Box`、`Text`、`TextInputBase`、`Switch`、`ButtonBase`、`ProgressBar`、`Spinner`、`Icon`、`Image`、`Signal`、`Watch`、`DynamicOn`）。在 Go MVS 机制下，使用更新版本 MyGo（例如 `beta.14`）的应用可以独立升级，不会被 `lite-ui` 卡住。
 
-## Verification
+## 本地验证命令
 
 ```sh
 test -z "$(gofmt -l .)"
