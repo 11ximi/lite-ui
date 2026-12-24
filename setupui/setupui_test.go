@@ -327,6 +327,41 @@ func TestUninstallDirectAndHandOffModes(t *testing.T) {
 	}
 }
 
+func TestProgressUpdatesAvoidFullTreeRebuild(t *testing.T) {
+	eng := &fakeEngine{defaultDir: filepath.Join(t.TempDir(), "LiteApp")}
+	u := New(Config{
+		AppName:        "Lite App",
+		AppExeName:     "LiteApp.exe",
+		InstallDirName: "LiteApp",
+		Version:        "1.0.0",
+		Lang:           "en",
+		Sync:           true,
+		Options:        kitsetup.Options{Mode: kitsetup.ModeInstall, Dir: eng.defaultDir},
+		Engine:         eng,
+	})
+	u.stage = StageWorking
+	w, h := u.PreferredWindowSize()
+	tt := ui.NewTesterWith(u.View, float32(w), float32(h), ui.TesterOptions{Dark: true})
+	defer tt.Close()
+	tt.Frame()
+
+	revBefore := u.rev.Peek()
+	u.reportProgress(kitsetup.Progress{Label: "a.bin", Fraction: 0.25}, "Writing application files…")
+	u.reportProgress(kitsetup.Progress{Label: "a2.bin", Fraction: 0.251}, "Writing application files…") // throttled
+	u.reportProgress(kitsetup.Progress{Label: "b.bin", Fraction: 0.75}, "Writing application files…")
+	tt.Frame()
+
+	if u.rev.Peek() != revBefore {
+		t.Fatalf("reportProgress should not trigger full view rebuild: rev %d -> %d", revBefore, u.rev.Peek())
+	}
+	if got := u.progressSig.Peek(); got != 0.75 {
+		t.Fatalf("expected progress 0.75, got %v", got)
+	}
+	if !tt.HasText("75%") {
+		t.Fatalf("expected fine-grained percentage update to 75%%, texts=%v", tt.Texts())
+	}
+}
+
 func TestExportPreviews(t *testing.T) {
 	dir := os.Getenv("LITE_UI_PREVIEW_DIR")
 	if dir == "" {

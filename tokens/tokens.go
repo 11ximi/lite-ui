@@ -77,11 +77,28 @@ type Tokens struct {
 	CardShadow, ModalBackdrop                                            s.Color
 }
 
+// Cached canonical palettes for the two built-in Arc themes (Light and Dark)
+// to avoid repeating sRGB/WCAG luminance math on frequent theme queries.
+var (
+	canonicalLight = computeFor(kittheme.Light, false)
+	canonicalDark  = computeFor(kittheme.Dark, true)
+)
+
 // For derives Arc semantic design tokens from a lite-kit base Theme.
 func For(t kittheme.Theme, dark bool) Tokens {
 	if kittheme.Builtin(t.ID) {
 		dark = t.ID == "dark" || (t.ID == "system" && dark) || t.ID == ""
 	}
+	if !dark && t == kittheme.Light {
+		return canonicalLight
+	}
+	if dark && t == kittheme.Dark {
+		return canonicalDark
+	}
+	return computeFor(t, dark)
+}
+
+func computeFor(t kittheme.Theme, dark bool) Tokens {
 	page, sidebar := s.Hex(t.Page), s.Hex(t.Sidebar)
 	rawSurface, raise := s.Hex(t.Surface), s.Hex(t.Raise)
 	text, accent := s.Hex(t.Text), s.Hex(t.Accent)

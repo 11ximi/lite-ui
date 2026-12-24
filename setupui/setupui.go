@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -280,6 +281,20 @@ func (u *UI) dispatch(fn func()) {
 	fn()
 }
 
+func (u *UI) syncProgress() {
+	u.dispatch(func() {
+		u.mu.Lock()
+		p, sk, lang := u.progressVal, u.statusKey, u.lang
+		u.mu.Unlock()
+		u.progressSig.Set(p)
+		if sk != "" {
+			u.stageSig.Set(tr(lang, sk))
+		} else {
+			u.stageSig.Set("")
+		}
+	})
+}
+
 func (u *UI) bump() {
 	u.dispatch(func() {
 		u.mu.Lock()
@@ -514,10 +529,15 @@ func (u *UI) reportProgress(p kitsetup.Progress, workingKey string) {
 		frac = 1
 	}
 	u.mu.Lock()
+	if key == u.statusKey && math.Abs(frac-u.progressVal) < 0.005 {
+		u.mu.Unlock()
+		return
+	}
 	u.statusKey = key
 	u.progressVal = frac
 	u.mu.Unlock()
-	u.bump()
+	// Update progress/stage signals directly without triggering a full view rebuild.
+	u.syncProgress()
 }
 
 func (u *UI) finishWork(err error, closeOnSuccess bool) {
