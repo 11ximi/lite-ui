@@ -84,4 +84,7 @@ func TestStartupRowsInstantSaveAndRollback(t *testing.T) {
 	if enabled || silent {
 		t.Fatalf("disabling startup should clear silent: enabled=%v silent=%v", enabled, silent)
 	}
+	if u, w, s := tt.Untracked(), tt.OwnedWrites(), tt.StaticEffects(); len(u) > 0 || len(w) > 0 || len(s) > 0 {
+		t.Fatalf("MyGo 1.0 diagnostics non-empty: untracked=%v ownedWrites=%v staticEffects=%v", u, w, s)
+	}
 }

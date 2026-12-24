@@ -162,6 +162,9 @@ func TestInstallFlowRetrySilentToggleAndGlass(t *testing.T) {
 	if !closed || len(eng.launchCalls) != 2 {
 		t.Fatalf("expected close after launch success: closed=%v launches=%v", closed, eng.launchCalls)
 	}
+	if u, w, s := tt.Untracked(), tt.OwnedWrites(), tt.StaticEffects(); len(u) > 0 || len(w) > 0 || len(s) > 0 {
+		t.Fatalf("MyGo 1.0 diagnostics non-empty: untracked=%v ownedWrites=%v staticEffects=%v", u, w, s)
+	}
 }
 
 func TestUpgradeDirectoryPickerAndLanguageToggle(t *testing.T) {

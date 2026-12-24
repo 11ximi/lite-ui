@@ -38,7 +38,7 @@ lite-ui/
 ├── tokens/        # Arc 浅/深语义令牌（内置主题 O(1) 缓存）、玻璃表面、ui.Theme 同步
 ├── motion/        # 缓动曲线、弹簧、进出场过渡、遵循减弱动效的按压缩放
 ├── icons/         # 线程安全懒解析 24×24 线形 SVG 图标库
-├── components/    # 轻量 Arc 原语（TitleBar、WorkspaceCard、OptionCard/Row、ActionButton、ProgressBar、Notice、Badge）
+├── components/    # 轻量 Arc 原语（TitleBarLayout、InsetDivider、ActionButton、IconButton、DangerIconButton、Badge、IconBadge、Notice、ProgressBar）
 ├── setupui/       # 统一原生安装/卸载窗口与 RunWindow 入口
 ├── startupui/     # 即时保存的开机自启 + 静默启动设置行
 ├── appearanceui/  # 即时保存的强调色预设色板 + #rrggbb 输入选择器

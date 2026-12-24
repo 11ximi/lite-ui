@@ -89,9 +89,11 @@ type Config struct {
 	AutoCheckLabel   string
 	AutoInstallLabel string
 
-	// Instant-save callbacks.
-	OnAutoCheck   func(enabled bool)
-	OnAutoInstall func(enabled bool)
+	// Instant-save callbacks. Returning a non-nil error from OnAutoCheck or
+	// OnAutoInstall reverts the switch to its previous state and invokes OnError.
+	OnAutoCheck   func(enabled bool) error
+	OnAutoInstall func(enabled bool) error
+	OnError       func(err error)
 	OnCheck       func()
 	OnDownload    func()
 	OnInstall     func(forceNow bool)
@@ -114,14 +116,26 @@ func Section(cfg Config) {
 	autoInstallLabel := firstNonEmpty(cfg.AutoInstallLabel, t("Download, install and restart automatically"))
 
 	renderSwitchRow(d, "updates-auto", t("Automatic checks"), t("Checks signed stable releases from GitHub."), autoCheckLabel, autoCheckSig, func() {
+		next := autoCheckSig.Peek()
 		if cfg.OnAutoCheck != nil {
-			cfg.OnAutoCheck(autoCheckSig.Peek())
+			if err := cfg.OnAutoCheck(next); err != nil {
+				autoCheckSig.Set(!next)
+				if cfg.OnError != nil {
+					cfg.OnError(err)
+				}
+			}
 		}
 	})
 	components.InsetDivider(d)
 	renderSwitchRow(d, "updates-auto-install", t("Automatic install"), t("Installs signed updates and restarts; waits for running tasks."), autoInstallLabel, autoInstallSig, func() {
+		next := autoInstallSig.Peek()
 		if cfg.OnAutoInstall != nil {
-			cfg.OnAutoInstall(autoInstallSig.Peek())
+			if err := cfg.OnAutoInstall(next); err != nil {
+				autoInstallSig.Set(!next)
+				if cfg.OnError != nil {
+					cfg.OnError(err)
+				}
+			}
 		}
 	})
 	components.InsetDivider(d)

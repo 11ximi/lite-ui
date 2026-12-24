@@ -24,7 +24,7 @@
 | `tokens` | 基于 `lite-kit/theme` 派生 Arc 浅色/深色完整语义色（内置主题 O(1) 缓存）、WCAG ≥4.5:1 对比度兜底、中性半透明玻璃底色、字号/圆角/控件尺寸及 `ui.Theme` 同步 | `Tokens`、`For`、`ForMode`、`BuildUITheme`、`ApplyTheme`、`Contrast`、`ShellChrome`、`WorkspacePaneBg`、`SettingsGlassBg`、`ModalGlassBg` |
 | `motion` | 统一 Arc 缓动曲线、弹簧参数、弹窗/横幅/遮罩进出场过渡，以及遵循系统「减弱动效」偏好的按压缩放 | `EaseStandard`、`EaseOut`、`SpringSmooth`、`ApplyPressScale`、`ModalTransition`、`BackdropTransition`、`ErrorBannerTransition` |
 | `icons` | 线程安全、按需懒解析的 24×24 线形（`1.45px`）SVG 图标库，支持运行期注册扩展 | `Get`、`Has`、`Register`、`Parse` |
-| `components` | 基于 MyGo 1.0 原生控件的轻量 Arc 样式原语 | `TitleBar`、`TitleBarLayout`、`WorkspaceCard`、`Card`、`OptionCard`、`OptionRow`、`InsetDivider`、`ActionButton`、`IconButton`、`DangerIconButton`、`Badge`、`IconBadge`、`HeroHeader`、`Notice`、`ProgressBar` |
+| `components` | 基于 MyGo 1.0 原生控件的轻量 Arc 样式原语 | `TitleBarLayout`、`InsetDivider`、`ActionButton`、`IconButton`、`DangerIconButton`、`Badge`、`IconBadge`、`Notice`、`ProgressBar` |
 | `setupui` | 统一单表面原生 Windows 安装/卸载窗口：按内容自动定高、内置中英双语、原地升级检测、盘符根目录自动补子目录、开机自启与静默启动联动、细粒度进度更新（不重建整树）、进行中防关闭拦截、同卷快速卸载交接及 `RunWindow` 一键启动 | `Config`、`UI`、`New`、`Engine`、`NewKitEngine`、`RunWindow`、`BrandBitmapIcon`、`LocalizedText` |
 | `startupui` | 统一即时生效的「开机自动启动 + 静默启动（`--minimized`）」设置行，含禁用联动、写入失败自动回滚及 Windows 注册表读写辅助 | `Config`、`Rows`、`RegistryReader`、`RegistryApplier` |
 | `appearanceui` | 统一即时生效的强调色选择器：8 色预设色板（`lite-kit/theme.AccentPresets`）+ `#rrggbb` 等宽输入框 + 合法性校验 + 应用/重置 | `AccentConfig`、`AccentPicker` |
