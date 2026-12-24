@@ -52,6 +52,8 @@ var catalog = kiti18n.New(map[string]string{
 	"Uninstall %s":                    "卸载 %s",
 	"Version v%s · Fresh install":     "版本 v%s · 全新安装",
 	"Version v%s · In-place upgrade preserves your settings and data":        "版本 v%s · 原地升级，保留你的设置与数据",
+	"Fresh install · You can adjust startup options later in Settings":       "全新安装 · 安装后可随时在设置中调整启动选项",
+	"In-place upgrade · Preserves your existing settings and data":           "原地升级 · 保留你的现有设置与数据",
 	"Removes the application files, shortcuts, and Windows uninstall entry.": "移除程序文件、快捷方式与 Windows 卸载注册表项。",
 	"Install location":                                        "安装位置",
 	"Installed location":                                      "已安装位置",

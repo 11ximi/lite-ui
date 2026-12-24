@@ -47,14 +47,15 @@ func RunWindow(cfg Config) error {
 			bg = "#00000000"
 		}
 
+		w, h := u.PreferredWindowSize()
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           title,
 			TitleBarStyle:   mygo.TitleBarHidden,
 			TitleBarHeight:  int(tokens.TitleBarHeight),
-			Width:           DefaultWindowWidth,
-			Height:          DefaultWindowHeight,
-			MinWidth:        MinWindowWidth,
-			MinHeight:       MinWindowHeight,
+			Width:           w,
+			Height:          h,
+			DisableResize:   true,
+			DisableMaximize: true,
 			Vibrancy:        vib,
 			Transparent:     vib != mygo.VibrancyNone,
 			BackgroundColor: bg,

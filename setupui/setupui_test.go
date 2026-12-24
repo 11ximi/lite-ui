@@ -375,10 +375,50 @@ func TestExportPreviews(t *testing.T) {
 			Engine:              eng,
 			ChooseDir:           func(string, func(string, error)) {},
 		})
-		tt := ui.NewTesterWith(u.View, DefaultWindowWidth, DefaultWindowHeight, ui.TesterOptions{Dark: tc.dark})
+		w, h := u.PreferredWindowSize()
+		tt := ui.NewTesterWith(u.View, float32(w), float32(h), ui.TesterOptions{Dark: tc.dark})
 		tt.SetTitleBar(ui.TitleBar{Height: 36, Right: 138, Bottom: 36})
 		tt.Frame()
 		save(tc.name, tt)
 		tt.Close()
 	}
+
+	// Also export working & done states for visual inspection.
+	eng := &fakeEngine{defaultDir: `D:\LiteMusic`}
+	uWork := New(Config{
+		AppName:        "Lite Music",
+		AppExeName:     "LiteMusic.exe",
+		InstallDirName: "LiteMusic",
+		Version:        "0.6.0",
+		FallbackIcon:   "music",
+		Lang:           "zh-CN",
+		Options:        kitsetup.Options{Mode: kitsetup.ModeInstall, Dir: eng.defaultDir},
+		Engine:         eng,
+	})
+	uWork.stage = StageWorking
+	uWork.progressSig.Set(0.62)
+	uWork.stageSig.Set(tr("zh-CN", "Writing application files…"))
+	wW, hW := uWork.PreferredWindowSize()
+	ttW := ui.NewTesterWith(uWork.View, float32(wW), float32(hW), ui.TesterOptions{Dark: true})
+	ttW.SetTitleBar(ui.TitleBar{Height: 36, Right: 138, Bottom: 36})
+	ttW.Frame()
+	save("lite-music-working-dark-zh.png", ttW)
+	ttW.Close()
+
+	uDone := New(Config{
+		AppName:        "Lite Music",
+		AppExeName:     "LiteMusic.exe",
+		InstallDirName: "LiteMusic",
+		Version:        "0.6.0",
+		FallbackIcon:   "music",
+		Lang:           "zh-CN",
+		Options:        kitsetup.Options{Mode: kitsetup.ModeInstall, Dir: eng.defaultDir},
+		Engine:         eng,
+	})
+	uDone.stage = StageDone
+	ttD := ui.NewTesterWith(uDone.View, float32(wW), float32(hW), ui.TesterOptions{Dark: true})
+	ttD.SetTitleBar(ui.TitleBar{Height: 36, Right: 138, Bottom: 36})
+	ttD.Frame()
+	save("lite-music-done-dark-zh.png", ttD)
+	ttD.Close()
 }

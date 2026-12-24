@@ -20,10 +20,16 @@ import (
 )
 
 const (
-	DefaultWindowWidth  = 600
-	DefaultWindowHeight = 520
-	MinWindowWidth      = 560
-	MinWindowHeight     = 480
+	DefaultWindowWidth  = 520
+	DefaultWindowHeight = 450
+	MinWindowWidth      = 480
+	MinWindowHeight     = 320
+
+	setupFieldHeight  float32 = 36
+	setupFieldRadius  float32 = 10
+	setupButtonHeight float32 = 34
+	setupButtonRadius float32 = 9
+	setupCardRadius   float32 = 12
 )
 
 // Stage describes the current lifecycle stage of the setup window.
@@ -75,6 +81,22 @@ type Config struct {
 	OnClose          func()
 	OnLanguageChange func(lang string)
 	FormatError      func(err error, lang string) string
+}
+
+// PreferredWindowSize computes a balanced window size tailored to the active
+// mode and option count so there are no awkward empty gaps.
+func (c Config) PreferredWindowSize() (width, height int) {
+	width = DefaultWindowWidth
+	if c.Options.Mode == kitsetup.ModeUninstall {
+		if c.ShowRemoveData || strings.TrimSpace(c.UserDataDir) != "" {
+			return width, 356
+		}
+		return width, 286
+	}
+	if c.SupportsSilentStart {
+		return width, 506
+	}
+	return width, 450
 }
 
 // UI holds the interactive state and view for the unified setup window.
@@ -167,6 +189,11 @@ func New(cfg Config) *UI {
 		removeSig:    ui.NewSignal(cfg.Options.RemoveUserData),
 	}
 	return u
+}
+
+// PreferredWindowSize returns the tailored window dimensions for this setup UI.
+func (u *UI) PreferredWindowSize() (int, int) {
+	return u.cfg.PreferredWindowSize()
 }
 
 // Stage returns the current setup stage.
@@ -555,7 +582,15 @@ func (u *UI) resolveTokens(sysDark bool) tokens.Tokens {
 	return tokens.ForMode(mode, sysDark, u.cfg.AccentHex)
 }
 
-// View mounts the unified Arc-styled installer/uninstaller window content.
+func (u *UI) versionLabel() string {
+	v := strings.TrimSpace(u.cfg.Version)
+	if v == "" || strings.EqualFold(v, "dev") {
+		return v
+	}
+	return "v" + strings.TrimPrefix(v, "v")
+}
+
+// View mounts the unified single-surface native installer/uninstaller window content.
 func (u *UI) View() {
 	c := ui.Current()
 	u.mu.Lock()
@@ -593,53 +628,150 @@ func (u *UI) View() {
 		d := u.resolveTokens(k.dark)
 		tokens.ApplyTheme(c, d, u.cfg.UIFont)
 
-		root := ui.Column().Key("setup-root").Style(s.Width(s.Fill), s.Height(s.Fill))
+		canvasBg := d.Canvas
 		if k.vib {
 			c.Root().Style(s.Background(s.Transparent))
-			root.Style(s.Background(s.Transparent))
-		} else {
-			root.Style(s.Background(tokens.ShellChromeFor(d, false)))
+			canvasBg = tokens.WorkspacePaneBgFor(d, true)
 		}
 
-		root.Children(func() {
-			components.TitleBar(c, d, components.TitleBarConfig{
-				Key:        "setup-titlebar",
-				DragKey:    "setup-titlebar-drag",
-				DragLabel:  u.t("Application title bar drag area"),
-				Title:      u.cfg.AppName,
-				BadgeText:  "v" + u.cfg.Version,
-				IconName:   u.cfg.FallbackIcon,
-				BrandIcon:  u.cfg.BrandIcon,
-				Background: tokens.ShellChromeFor(d, k.vib),
-			})
-			ui.Column().Style(
+		ui.Column().Key("setup-root").Style(
+			s.Width(s.Fill), s.Height(s.Fill), s.Background(canvasBg),
+		).Children(func() {
+			u.viewDragBar(c)
+			bodyAttrs := []s.Attr{
 				s.Grow(1), s.Width(s.Fill), s.MinHeight(0),
-				s.Background(tokens.ShellChromeFor(d, k.vib)),
-				s.Padding(4, 12, 12, 12),
-			).Children(func() {
-				components.WorkspaceCard(d, tokens.WorkspacePaneBgFor(d, k.vib), "setup-card").Children(func() {
-					ui.Column().Style(
-						s.Grow(1), s.Width(s.Fill), s.MinHeight(0),
-						s.Padding(20, 22, 14, 22), s.Gap(14),
-					).Children(func() {
-						u.viewBody(d)
-					})
-					u.viewFooter(d)
-				})
+				s.Padding(2, 24, 18, 24), s.Gap(16),
+			}
+			if u.Stage() == StageReady {
+				bodyAttrs = append(bodyAttrs, s.Overflow(s.Scroll))
+			}
+			ui.Column().Key("setup-body").Style(bodyAttrs...).Children(func() {
+				u.viewBody(d, k.vib)
 			})
+			u.viewFooter(d, k.vib)
 		})
 	})
 }
 
-func (u *UI) heroBrandBadge(d tokens.Tokens) {
-	if u.cfg.BrandIcon != nil {
-		u.cfg.BrandIcon(48)
-		return
+// viewDragBar renders a clean, quiet hidden-titlebar drag strip without repeating
+// the app icon, name, or version right above the hero header.
+func (u *UI) viewDragBar(c *ui.Context) {
+	bar := c.TitleBar()
+	size := c.Size()
+	layout := func() components.TitleBarMetrics {
+		return components.TitleBarLayout(size.Get().Width, bar.Get())
 	}
-	components.IconBadge(d, u.cfg.FallbackIcon, d.Accent, 48)
+	ui.Row().Key("setup-titlebar").Style(
+		s.NoShrink(true), s.Width(s.Fill), s.Align(s.Center),
+		s.Height(func() s.Length { return s.Px(layout().Height) }),
+		s.Padding(func() s.Edges {
+			l := layout()
+			return s.Pad(0, l.RightPadding, 0, l.LeftPadding)
+		}),
+	).Children(func() {
+		ui.Box().Key("setup-titlebar-drag").Style(s.Grow(1), s.Height(s.Fill)).
+			Role(ui.RoleGroup).Label(u.t("Application title bar drag area")).DragWindow()
+	})
 }
 
-func (u *UI) viewBody(d tokens.Tokens) {
+func (u *UI) surfaceBg(d tokens.Tokens, vib bool) s.Color {
+	if !vib {
+		return d.Surface
+	}
+	if d.Dark {
+		return s.RGBA(d.Surface.R, d.Surface.G, d.Surface.B, 0.72)
+	}
+	return s.RGBA(d.Surface.R, d.Surface.G, d.Surface.B, 0.82)
+}
+
+func (u *UI) fieldBg(d tokens.Tokens, vib bool) s.Color {
+	if d.Dark {
+		if vib {
+			return s.RGBA(d.FieldBg.R, d.FieldBg.G, d.FieldBg.B, 0.70)
+		}
+		return d.FieldBg
+	}
+	if vib {
+		return s.RGBA(d.Surface.R, d.Surface.G, d.Surface.B, 0.86)
+	}
+	return d.Surface
+}
+
+func (u *UI) heroBrandBadge(d tokens.Tokens) {
+	const size float32 = 52
+	if u.cfg.BrandIcon != nil {
+		ui.Box().Style(
+			s.Width(size), s.Height(size), s.Radius(13), s.Overflow(s.Clip), s.NoShrink(true),
+			s.BorderWidth(1), s.BorderColor(d.Line1),
+			s.Shadow(s.BoxShadow{X: 0, Y: 3, Blur: 10, Spread: -2, Color: d.CardShadow}),
+		).Children(func() {
+			u.cfg.BrandIcon(size)
+		})
+		return
+	}
+	components.IconBadge(d, u.cfg.FallbackIcon, d.Accent, size)
+}
+
+func (u *UI) setupHero(d tokens.Tokens, badge func(), title, versionPill, subtitle string) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		if badge != nil {
+			badge()
+		}
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(title).Role(ui.RoleHeading).Level(1).Style(
+					s.FontSize(21), s.FontWeight(650), s.TextColor(d.Text), s.SingleLine(true),
+				)
+				if versionPill != "" {
+					components.Badge(versionPill, d.Text3, d.SubtleFill)
+				}
+			})
+			if subtitle != "" {
+				ui.Text(subtitle).Style(
+					s.FontSize(12.5), s.TextColor(d.Text3), s.LineHeight(1.4),
+				)
+			}
+		})
+	})
+}
+
+func (u *UI) optionGroup(d tokens.Tokens, vib bool, key string, rows func()) ui.Element {
+	attrs := []s.Attr{
+		s.Width(s.Fill), s.NoShrink(true),
+		s.Radius(setupCardRadius), s.Overflow(s.Clip),
+		s.Background(u.surfaceBg(d, vib)), s.BorderWidth(1), s.BorderColor(d.Line1),
+	}
+	if !d.Dark {
+		attrs = append(attrs, s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 3, Color: d.CardShadow}))
+	}
+	card := ui.Column().Style(attrs...)
+	if key != "" {
+		card.Key(key)
+	}
+	return card.Children(rows)
+}
+
+func (u *UI) optionRow(d tokens.Tokens, key, title, desc string, sig *ui.Signal[bool]) ui.Element {
+	var sw ui.Element
+	ui.Row().Style(
+		s.Width(s.Fill), s.Padding(10, 14), s.Gap(14), s.Align(s.Center), s.NoShrink(true),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(title).Style(
+				s.FontSize(tokens.BodySize), s.FontWeight(500), s.TextColor(d.Text), s.SingleLine(true),
+			)
+			if desc != "" {
+				ui.Text(desc).Style(
+					s.FontSize(11.5), s.TextColor(d.Text3), s.LineHeight(1.35),
+				)
+			}
+		})
+		sw = ui.Switch(sig, "").Key(key).Label(title).Style(s.NoShrink(true))
+	})
+	return sw
+}
+
+func (u *UI) viewBody(d tokens.Tokens, vib bool) {
 	stage := u.Stage()
 	errText := u.ErrorText()
 	isUpgrade := u.IsUpgrade()
@@ -648,12 +780,12 @@ func (u *UI) viewBody(d tokens.Tokens) {
 	case StageWorking:
 		u.viewWorkingBody(d, isUpgrade)
 	case StageDone:
-		u.viewDoneBody(d, isUpgrade, errText)
+		u.viewDoneBody(d, vib, isUpgrade, errText)
 	default:
 		if u.cfg.Options.Mode == kitsetup.ModeUninstall {
-			u.viewUninstallReady(d, errText)
+			u.viewUninstallReady(d, vib, errText)
 		} else {
-			u.viewInstallReady(d, isUpgrade, errText)
+			u.viewInstallReady(d, vib, isUpgrade, errText)
 		}
 	}
 }
@@ -671,12 +803,12 @@ func (u *UI) viewWorkingBody(d tokens.Tokens, isUpgrade bool) {
 		title = u.t("Upgrading %s…", u.cfg.AppName)
 	}
 
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Justify(s.Center), s.Gap(16)).Children(func() {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Justify(s.Center), s.Gap(18)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Align(s.Center)).Children(func() {
-			components.IconBadge(d, iconName, accent, 48)
+			components.IconBadge(d, iconName, accent, 52)
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 				ui.Text(title).Role(ui.RoleHeading).Level(1).Style(
-					s.FontSize(tokens.HeroTitleSize), s.FontWeight(600), s.TextColor(d.Text), s.SingleLine(true),
+					s.FontSize(20), s.FontWeight(650), s.TextColor(d.Text), s.SingleLine(true),
 				)
 				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center), s.Gap(8)).Children(func() {
 					ui.Text(func() string {
@@ -684,25 +816,22 @@ func (u *UI) viewWorkingBody(d tokens.Tokens, isUpgrade bool) {
 							return txt
 						}
 						return u.t("Checking running processes…")
-					}).Style(s.FontSize(tokens.MetaSize), s.TextColor(d.Text3), s.SingleLine(true))
+					}).Style(s.FontSize(12.5), s.TextColor(d.Text3), s.SingleLine(true))
 					ui.Text(func() string {
 						v := u.progressSig.Get()
 						if v < 0 {
 							return ""
 						}
 						return fmt.Sprintf("%d%%", int(v*100+0.5))
-					}).Style(s.FontSize(tokens.MetaSize), s.FontWeight(500), s.TextColor(d.Text2), s.SingleLine(true), s.NoShrink(true))
+					}).Style(s.FontSize(12.5), s.FontWeight(500), s.TextColor(d.Text2), s.SingleLine(true), s.NoShrink(true))
 				})
 			})
 		})
 		components.ProgressBar(d, "setup-progress", u.t("Installation progress"), u.progressSig, accent)
-		ui.Text(u.t("Please keep this window open while it runs")).Style(
-			s.FontSize(tokens.CaptionSize), s.TextColor(d.Text4),
-		)
 	})
 }
 
-func (u *UI) viewDoneBody(d tokens.Tokens, isUpgrade bool, errText string) {
+func (u *UI) viewDoneBody(d tokens.Tokens, vib, isUpgrade bool, errText string) {
 	title := u.t("Installation complete")
 	if isUpgrade {
 		title = u.t("Upgrade complete")
@@ -712,16 +841,16 @@ func (u *UI) viewDoneBody(d tokens.Tokens, isUpgrade bool, errText string) {
 		title = u.t("Uninstall complete")
 		desc = u.t("%s has been cleanly removed from your system.", u.cfg.AppName)
 	}
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Justify(s.Center), s.Gap(16)).Children(func() {
-		components.HeroHeader(d, func() {
-			components.IconBadge(d, "check", d.Success, 48)
-		}, title, desc)
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Justify(s.Center), s.Gap(18)).Children(func() {
+		u.setupHero(d, func() {
+			components.IconBadge(d, "check", d.Success, 52)
+		}, title, "", desc)
 		if errText != "" {
 			components.Notice(d, errText, true)
 		}
 		if u.cfg.Options.Mode == kitsetup.ModeInstall {
-			components.OptionCard(d, "setup-done-options", func() {
-				components.OptionRow(d, "setup-launch-now",
+			u.optionGroup(d, vib, "setup-done-options", func() {
+				u.optionRow(d, "setup-launch-now",
 					u.t("Launch %s now", u.cfg.AppName),
 					u.t("Open the main window as soon as installation finishes"),
 					u.launchSig,
@@ -731,38 +860,41 @@ func (u *UI) viewDoneBody(d tokens.Tokens, isUpgrade bool, errText string) {
 	})
 }
 
-func (u *UI) viewInstallReady(d tokens.Tokens, isUpgrade bool, errText string) {
+func (u *UI) viewInstallReady(d tokens.Tokens, vib, isUpgrade bool, errText string) {
 	lang := u.Language()
 	title := u.t("Install %s", u.cfg.AppName)
-	subtitle := u.t("Version v%s · Fresh install", u.cfg.Version)
+	subtitle := u.t("Fresh install · You can adjust startup options later in Settings")
+	if !u.cfg.FooterHint.IsEmpty() {
+		subtitle = u.cfg.FooterHint.Resolve(lang)
+	}
 	if isUpgrade {
 		title = u.t("Upgrade %s", u.cfg.AppName)
 		if !u.cfg.UpgradeSubtitle.IsEmpty() {
 			subtitle = u.cfg.UpgradeSubtitle.Resolve(lang)
 		} else {
-			subtitle = u.t("Version v%s · In-place upgrade preserves your settings and data", u.cfg.Version)
+			subtitle = u.t("In-place upgrade · Preserves your existing settings and data")
 		}
 	}
 
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinWidth(0), s.Gap(14)).Children(func() {
-		components.HeroHeader(d, func() { u.heroBrandBadge(d) }, title, subtitle)
+		u.setupHero(d, func() { u.heroBrandBadge(d) }, title, u.versionLabel(), subtitle)
 
 		if errText != "" {
 			components.Notice(d, errText, true)
 		}
 
-		// Target path group.
+		// Target path field (comfortable 36px form control height).
 		ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.NoShrink(true)).Children(func() {
 			ui.Text(u.t("Install location")).Style(
-				s.FontSize(tokens.MetaSize), s.FontWeight(500), s.TextColor(d.Text2),
+				s.FontSize(tokens.MetaSize), s.FontWeight(500), s.TextColor(d.Text3),
 			)
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 				inp := ui.TextInput(u.targetDirSig).Key("setup-target-dir").Label(u.t("Install location")).
 					Style(
-						s.Grow(1), s.MinWidth(0), s.Height(tokens.ControlHeight), s.Padding(0, 10),
-						s.Radius(tokens.ControlRadius), s.Background(d.FieldBg),
+						s.Grow(1), s.MinWidth(0), s.Height(setupFieldHeight), s.Padding(0, 12),
+						s.Radius(setupFieldRadius), s.Background(u.fieldBg(d, vib)),
 						s.BorderWidth(1), s.BorderColor(d.Line2), s.Focused(s.BorderColor(d.Accent)),
-						s.Font(tokens.DefaultMonoFont), s.FontSize(tokens.MetaSize),
+						s.Font(tokens.DefaultMonoFont), s.FontSize(12.5),
 					)
 				inp.OnChange(func() {
 					dir := strings.TrimSpace(u.targetDirSig.Peek())
@@ -779,27 +911,31 @@ func (u *UI) viewInstallReady(d tokens.Tokens, isUpgrade bool, errText string) {
 				u.mu.Lock()
 				hasPicker := u.cfg.ChooseDir != nil
 				u.mu.Unlock()
-				browse := components.ActionButton(d, components.ButtonSecondary, "setup-browse", u.t("Change…"), "folder")
+				browse := components.ActionButton(d, components.ButtonSecondary, "setup-browse", u.t("Change…"), "folder").
+					Style(
+						s.Height(setupFieldHeight), s.Padding(0, 14), s.Radius(setupFieldRadius),
+						s.Background(u.surfaceBg(d, vib)), s.BorderWidth(1), s.BorderColor(d.Line2),
+					)
 				browse.Disabled(!hasPicker)
 				browse.OnClick(u.chooseDir)
 			})
 		})
 
 		// Options card.
-		components.OptionCard(d, "setup-options", func() {
-			components.OptionRow(d, "setup-opt-desktop",
+		u.optionGroup(d, vib, "setup-options", func() {
+			u.optionRow(d, "setup-opt-desktop",
 				u.t("Create desktop shortcut"),
 				u.t("Place a %s icon on your desktop", u.cfg.AppName),
 				u.desktopSig,
 			)
 			components.InsetDivider(d)
-			components.OptionRow(d, "setup-opt-startmenu",
+			u.optionRow(d, "setup-opt-startmenu",
 				u.t("Create Start Menu shortcuts"),
 				u.t("Find and launch %s from the Start menu", u.cfg.AppName),
 				u.startMenuSig,
 			)
 			components.InsetDivider(d)
-			startupSw := components.OptionRow(d, "setup-opt-startup",
+			startupSw := u.optionRow(d, "setup-opt-startup",
 				u.t("Launch at startup"),
 				u.t("Run %s automatically when you sign in to Windows", u.cfg.AppName),
 				u.startupSig,
@@ -812,7 +948,7 @@ func (u *UI) viewInstallReady(d tokens.Tokens, isUpgrade bool, errText string) {
 				})
 				components.InsetDivider(d)
 				silentDisabled := func() bool { return !u.startupSig.Get() }
-				components.OptionRow(d, "setup-opt-silent",
+				u.optionRow(d, "setup-opt-silent",
 					u.t("Start minimized"),
 					u.t("Stay in the system tray without opening the main window"),
 					u.silentSig,
@@ -822,7 +958,7 @@ func (u *UI) viewInstallReady(d tokens.Tokens, isUpgrade bool, errText string) {
 	})
 }
 
-func (u *UI) viewUninstallReady(d tokens.Tokens, errText string) {
+func (u *UI) viewUninstallReady(d tokens.Tokens, vib bool, errText string) {
 	lang := u.Language()
 	subtitle := u.t("Removes the application files, shortcuts, and Windows uninstall entry.")
 	if !u.cfg.UninstallSubtitle.IsEmpty() {
@@ -830,24 +966,24 @@ func (u *UI) viewUninstallReady(d tokens.Tokens, errText string) {
 	}
 
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinWidth(0), s.Gap(14)).Children(func() {
-		components.HeroHeader(d, func() {
-			components.IconBadge(d, "trash", d.Danger, 48)
-		}, u.t("Uninstall %s", u.cfg.AppName), subtitle)
+		u.setupHero(d, func() {
+			components.IconBadge(d, "trash", d.Danger, 52)
+		}, u.t("Uninstall %s", u.cfg.AppName), u.versionLabel(), subtitle)
 
 		if errText != "" {
 			components.Notice(d, errText, true)
 		}
 
 		ui.Column().Style(
-			s.Width(s.Fill), s.Padding(12, 14), s.Gap(4), s.Radius(tokens.CardRadius),
-			s.Background(d.Surface), s.BorderWidth(1), s.BorderColor(d.Line1), s.NoShrink(true),
+			s.Width(s.Fill), s.Padding(11, 14), s.Gap(4), s.Radius(setupCardRadius),
+			s.Background(u.surfaceBg(d, vib)), s.BorderWidth(1), s.BorderColor(d.Line1), s.NoShrink(true),
 		).Children(func() {
 			ui.Text(u.t("Installed location")).Style(
-				s.FontSize(tokens.CaptionSize), s.FontWeight(500), s.TextColor(d.Text3),
+				s.FontSize(11.5), s.FontWeight(500), s.TextColor(d.Text3),
 			)
 			ui.Text(u.TargetDir()).TruncateStart().TooltipTruncated().Style(
 				s.Width(s.Fill), s.MinWidth(0), s.Font(tokens.DefaultMonoFont),
-				s.FontSize(tokens.MetaSize), s.TextColor(d.Text), s.SingleLine(true),
+				s.FontSize(12.5), s.TextColor(d.Text), s.SingleLine(true),
 			)
 		})
 
@@ -863,33 +999,39 @@ func (u *UI) viewUninstallReady(d tokens.Tokens, errText string) {
 			if !u.cfg.RemoveDataSubtitle.IsEmpty() {
 				optDesc = u.cfg.RemoveDataSubtitle.Resolve(lang)
 			}
-			components.OptionCard(d, "setup-options", func() {
-				components.OptionRow(d, "setup-remove-data", optTitle, optDesc, u.removeSig)
+			u.optionGroup(d, vib, "setup-options", func() {
+				u.optionRow(d, "setup-remove-data", optTitle, optDesc, u.removeSig)
 			})
 		}
 	})
 }
 
-func (u *UI) viewFooter(d tokens.Tokens) {
+func (u *UI) viewFooter(d tokens.Tokens, vib bool) {
 	lang := u.Language()
 	stage := u.Stage()
 	errText := u.ErrorText()
 	isUpgrade := u.IsUpgrade()
 
-	ui.Row().Style(
-		s.NoShrink(true), s.Width(s.Fill), s.Padding(12, 18), s.Gap(8), s.Align(s.Center),
-		s.Background(d.WellBg), s.BorderWidth(1, 0, 0, 0), s.BorderColor(d.Line1),
-	).Children(func() {
-		if stage == StageReady && u.cfg.Options.Mode == kitsetup.ModeInstall {
-			hint := u.t("You can change startup options later in Settings")
-			if !u.cfg.FooterHint.IsEmpty() {
-				hint = u.cfg.FooterHint.Resolve(lang)
-			}
-			ui.Text(hint).Style(
-				s.Grow(1), s.MinWidth(0), s.FontSize(tokens.CaptionSize), s.TextColor(d.Text4), s.SingleLine(true),
-			)
+	footerBg := d.WellBg
+	if vib {
+		if d.Dark {
+			footerBg = s.RGBA(d.WellBg.R, d.WellBg.G, d.WellBg.B, 0.45)
 		} else {
-			ui.Spacer()
+			footerBg = s.RGBA(d.WellBg.R, d.WellBg.G, d.WellBg.B, 0.55)
+		}
+	}
+
+	ui.Row().Style(
+		s.NoShrink(true), s.Width(s.Fill), s.Padding(12, 24, 16, 24), s.Gap(8), s.Align(s.Center),
+		s.Background(footerBg), s.BorderWidth(1, 0, 0, 0), s.BorderColor(d.Line1),
+	).Children(func() {
+		if stage == StageWorking {
+			ui.Row().Style(s.Width(s.Fill), s.Height(setupButtonHeight), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text(u.t("Please keep this window open while it runs")).Style(
+					s.FontSize(tokens.CaptionSize), s.TextColor(d.Text3), s.SingleLine(true),
+				)
+			})
+			return
 		}
 
 		langLabel := "EN"
@@ -897,20 +1039,22 @@ func (u *UI) viewFooter(d tokens.Tokens) {
 			langLabel = "中文"
 		}
 		components.ActionButton(d, components.ButtonGhost, "setup-lang", langLabel, "globe").
-			Disabled(stage == StageWorking).
+			Style(s.Height(setupButtonHeight), s.Padding(0, 10), s.Radius(setupButtonRadius)).
 			OnClick(u.toggleLanguage)
+
+		ui.Spacer()
 
 		switch stage {
 		case StageDone:
 			components.ActionButton(d, components.ButtonPrimary, "setup-finish", u.t("Finish"), "check").
+				Style(s.Height(setupButtonHeight), s.Padding(0, 18), s.Radius(setupButtonRadius)).
 				OnClick(u.finishAndClose)
-		case StageWorking:
-			// Non-cancelable while atomic writes/registry updates are in progress.
-			ui.Text(u.t("Checking running processes…")).Style(
-				s.FontSize(tokens.CaptionSize), s.TextColor(d.Text4), s.Opacity(0),
-			)
 		default:
-			components.ActionButton(d, components.ButtonGhost, "setup-cancel", u.t("Cancel"), "").
+			components.ActionButton(d, components.ButtonSecondary, "setup-cancel", u.t("Cancel"), "").
+				Style(
+					s.Height(setupButtonHeight), s.Padding(0, 14), s.Radius(setupButtonRadius),
+					s.Background(u.surfaceBg(d, vib)), s.BorderWidth(1), s.BorderColor(d.Line2),
+				).
 				OnClick(u.closeWindow)
 			if u.cfg.Options.Mode == kitsetup.ModeUninstall {
 				label := u.t("Uninstall")
@@ -918,6 +1062,7 @@ func (u *UI) viewFooter(d tokens.Tokens) {
 					label = u.t("Retry")
 				}
 				components.ActionButton(d, components.ButtonDangerSolid, "setup-primary", label, "trash").
+					Style(s.Height(setupButtonHeight), s.Padding(0, 16), s.Radius(setupButtonRadius)).
 					OnClick(u.runWork)
 			} else {
 				label := u.t("Install")
@@ -928,6 +1073,7 @@ func (u *UI) viewFooter(d tokens.Tokens) {
 					label = u.t("Retry")
 				}
 				components.ActionButton(d, components.ButtonPrimary, "setup-primary", label, "install").
+					Style(s.Height(setupButtonHeight), s.Padding(0, 18), s.Radius(setupButtonRadius)).
 					OnClick(u.runWork)
 			}
 		}
@@ -947,7 +1093,7 @@ func BrandBitmapIcon(pngBytes []byte, fallbackIcon string) func(size float32) ui
 			}
 		})
 		if bmp != nil {
-			radius := size * 0.25
+			radius := size * 0.24
 			if size <= 20 {
 				radius = 4
 			}
