@@ -285,8 +285,9 @@ func Badge(text string, fg, bg s.Color) ui.Element {
 
 // IconBadge renders a rounded square icon tile tinted by accent.
 func IconBadge(d tokens.Tokens, iconName string, accent s.Color, size float32) ui.Element {
+	radius := max(float32(10), size*0.27)
 	return ui.Box().Style(
-		s.Width(size), s.Height(size), s.Radius(12),
+		s.Width(size), s.Height(size), s.Radius(radius),
 		s.Background(tokens.Mix(d.Surface, accent, 0.16)),
 		s.BorderWidth(1), s.BorderColor(tokens.Mix(d.Line1, accent, 0.28)),
 		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),

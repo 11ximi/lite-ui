@@ -28,8 +28,8 @@ const (
 	setupFieldHeight  float32 = 36
 	setupFieldRadius  float32 = 10
 	setupButtonHeight float32 = 34
-	setupButtonRadius float32 = 9
-	setupCardRadius   float32 = 12
+	setupButtonRadius float32 = 10
+	setupCardRadius   float32 = 14
 )
 
 // Stage describes the current lifecycle stage of the setup window.
@@ -701,7 +701,7 @@ func (u *UI) heroBrandBadge(d tokens.Tokens) {
 	const size float32 = 52
 	if u.cfg.BrandIcon != nil {
 		ui.Box().Style(
-			s.Width(size), s.Height(size), s.Radius(13), s.Overflow(s.Clip), s.NoShrink(true),
+			s.Width(size), s.Height(size), s.Radius(14), s.Overflow(s.Clip), s.NoShrink(true),
 			s.BorderWidth(1), s.BorderColor(d.Line1),
 			s.Shadow(s.BoxShadow{X: 0, Y: 3, Blur: 10, Spread: -2, Color: d.CardShadow}),
 		).Children(func() {
