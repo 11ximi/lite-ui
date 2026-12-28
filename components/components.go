@@ -48,6 +48,30 @@ func InsetDivider(d tokens.Tokens) ui.Element {
 	})
 }
 
+// SettingRow renders the canonical Arc two-column settings row: a title +
+// optional description column on the left and a caller-provided control on the
+// right, with consistent horizontal inset padding (11px vertical, 14px horizontal)
+// that aligns with InsetDivider.
+func SettingRow(d tokens.Tokens, title, desc string, control func()) ui.Element {
+	return ui.Row().Style(
+		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
+			ui.Text(title).Style(
+				s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text),
+			)
+			if desc != "" {
+				ui.Text(desc).Style(
+					s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35),
+				)
+			}
+		})
+		if control != nil {
+			control()
+		}
+	})
+}
+
 // ActionButton renders a compact Arc button with optional leading icon, hover/pressed feedback,
 // and ReduceMotion-aware press scale.
 func ActionButton(d tokens.Tokens, kind ButtonKind, key, label, iconName string) ui.Element {

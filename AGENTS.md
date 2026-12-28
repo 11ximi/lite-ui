@@ -4,16 +4,18 @@
 
 ## 1. 仓库定位与红线
 
-`lite-ui` 是 `lite-*` 桌面应用（`lite-music`、`lite-wsl` 等）共享的 **MyGo 1.0 原生 UI 层**，与纯 Go 底座 [`lite-kit`](https://github.com/11ximi/lite-kit) 分工协作。
+`lite-ui` 是 `lite-*` 桌面应用（`lite-music`、`lite-wsl` 等）共享的 **MyGo 1.0 原生 UI 与薄运行时桥接层**（Layer 1），与纯 Go 底座 [`lite-kit`](https://github.com/11ximi/lite-kit)（Layer 0）分工协作。完整的三层项目定性与归属判定规范见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ### 允许放进来的内容
-1. **品牌设计体系**：`tokens`（Arc 浅/深语义色、对比度兜底、中性玻璃表面）、`motion`（动效曲线与过渡）、`icons`（24×24 线宽 1.45 懒解析 SVG 图标库）、`components`（轻量 Arc 样式原语）。
-2. **跨应用 100% 相同的独立功能模块**：
+1. **Layer 1A · 品牌设计体系**：`tokens`（Arc 浅/深语义色、对比度兜底、中性玻璃表面）、`motion`（动效曲线与过渡）、`icons`（24×24 线宽 1.45 懒解析通用 UI SVG 图标库，应用专属图标通过 `Register`/`RegisterAll` 注入）、`components`（轻量 Arc 样式原语，如 `SettingRow`、`InsetDivider`、`ActionButton` 等）。
+2. **Layer 1B · 跨应用 100% 相同的独立功能模块**：
    - `setupui`：统一原生 Windows 安装与卸载窗口；
    - `startupui`：Windows 开机自启与静默启动（`--minimized`）即时保存设置行；
-   - `appearanceui`：外观模式、强调色色板与界面字体即时保存设置块；
+   - `appearanceui`：外观模式、强调色色板、界面字体选择器与窗口材质/不透明度即时保存设置块；
    - `languageui`：界面语言即时保存切换行；
    - `updateui`：软件更新开关、内联状态/下载进度条与操作按钮块。
+3. **Layer 1C · 薄运行时桥接层（`appkit`）**：
+   - 统一封装跨应用 100% 重复的 MyGo 宿主接线逻辑（`HandleSetupCLI` / `NewRepairFunc` / `NewMyGoUpdaterProvider` / `ConfirmMinimizedStart` / `SnapshotToUIState` / `SyncUpdateSignals` / `ApplyThemeSource` / `ApplyWindowMaterial` / `NewWindowIdleTrimmer`），严禁耦合任何具体应用的全局 `App` / `Settings` 结构。
 
 ### 严禁放进来的内容
 - **禁止放纯 Go 非 UI 逻辑**：操作系统集成、注册表底层、安装引擎、打包、i18n 引擎、更新状态机、原子写盘等一律放在 `lite-kit`，不得塞进 `lite-ui`。
@@ -36,15 +38,19 @@
 
 ```text
 lite-ui/
-├── tokens/        # Arc 浅/深语义令牌（内置主题 O(1) 缓存）、玻璃表面、ui.Theme 同步
-├── motion/        # 缓动曲线、弹簧、进出场过渡、遵循减弱动效的按压缩放
-├── icons/         # 线程安全懒解析 24×24 线形 SVG 图标库
-├── components/    # 轻量 Arc 原语（TitleBarLayout、InsetDivider、ActionButton、IconButton、DangerIconButton、Badge、IconBadge、Notice、ProgressBar）
-├── setupui/       # 统一原生安装/卸载窗口与 RunWindow 入口
-├── startupui/     # 即时保存的开机自启 + 静默启动设置行
-├── appearanceui/  # 即时保存的外观模式 + 强调色选择器 + 界面字体选择器
-├── languageui/    # 即时保存的界面语言切换行
-└── updateui/      # 即时保存的软件更新开关、内联状态/进度条与操作区
+├── ARCHITECTURE.md  # Lite 家族三层架构定性与新功能归属判定规范
+├── tokens/          # Arc 浅/深语义令牌（内置主题 O(1) 缓存）、玻璃表面、ui.Theme 同步
+├── motion/          # 缓动曲线、弹簧、进出场过渡、遵循减弱动效的按压缩放
+├── icons/           # 线程安全懒解析 24×24 线形通用 UI SVG 图标库（支持 Register/RegisterAll）
+├── components/      # 轻量 Arc 原语（TitleBarLayout、SettingRow、InsetDivider、ActionButton、IconButton、DangerIconButton、Badge、IconBadge、Notice、ProgressBar）
+├── setupui/         # 统一原生安装/卸载窗口（状态机、视图与 RunWindow 入口）
+├── startupui/       # 即时保存的开机自启 + 静默启动设置行
+├── appearanceui/    # 即时保存的外观模式 + 强调色选择器 + 界面字体选择器 + 窗口材质/不透明度
+├── languageui/      # 即时保存的界面语言切换行
+├── updateui/        # 即时保存的软件更新开关、内联状态/进度条与操作区
+├── appkit/          # 薄 MyGo 运行时桥接层（Setup CLI、MyGo Updater 适配、窗口材质与内存回收联动）
+└── internal/
+    └── langutil/    # 内部语言归一化与字符串兜底辅助
 ```
 
 ## 4. 提交与发版前必跑验证

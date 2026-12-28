@@ -13,6 +13,7 @@ import (
 
 	"github.com/11ximi/lite-ui/components"
 	"github.com/11ximi/lite-ui/icons"
+	"github.com/11ximi/lite-ui/internal/langutil"
 	"github.com/11ximi/lite-ui/tokens"
 )
 
@@ -105,15 +106,15 @@ type Config struct {
 // action row, and inline error notice).
 func Section(cfg Config) {
 	d := cfg.Tokens
-	lang := normalizeLang(cfg.Lang)
+	lang := langutil.Normalize(cfg.Lang)
 	st := cfg.State
 	t := func(key string) string { return catalog.Translate(lang, key) }
 
 	autoCheckSig := ui.NewSignal(st.AutoCheck)
 	autoInstallSig := ui.NewSignal(st.AutoInstall)
 
-	autoCheckLabel := firstNonEmpty(cfg.AutoCheckLabel, t("Check for updates automatically"))
-	autoInstallLabel := firstNonEmpty(cfg.AutoInstallLabel, t("Download, install and restart automatically"))
+	autoCheckLabel := langutil.FirstNonEmpty(cfg.AutoCheckLabel, t("Check for updates automatically"))
+	autoInstallLabel := langutil.FirstNonEmpty(cfg.AutoInstallLabel, t("Download, install and restart automatically"))
 
 	renderSwitchRow(d, "updates-auto", t("Automatic checks"), t("Checks signed stable releases from GitHub."), autoCheckLabel, autoCheckSig, func() {
 		next := autoCheckSig.Peek()
@@ -329,30 +330,7 @@ func renderInlineStatus(d tokens.Tokens, cfg Config, t func(string) string) {
 }
 
 func renderSwitchRow(d tokens.Tokens, key, title, desc, switchLabel string, sig *ui.Signal[bool], onChange func()) {
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
-	).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
-			if desc != "" {
-				ui.Text(desc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
-			}
-		})
+	components.SettingRow(d, title, desc, func() {
 		ui.Switch(sig, "").Key(key).Label(switchLabel).Style(s.NoShrink(true)).OnChange(onChange)
 	})
-}
-
-func normalizeLang(lang string) string {
-	norm := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(lang, "_", "-")))
-	if norm == "zh" || norm == "zh-cn" || norm == "zh-hans" {
-		return kiti18n.Chinese
-	}
-	return kiti18n.English
-}
-
-func firstNonEmpty(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
-	}
-	return b
 }

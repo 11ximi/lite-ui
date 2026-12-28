@@ -20,4 +20,14 @@ func TestBuiltinAndCustomIcons(t *testing.T) {
 	if Get("custom-test-dot") == nil {
 		t.Fatal("expected registered custom icon to resolve")
 	}
+	if !IsCore("settings") || IsCore("music") || IsCore("custom-test-dot") {
+		t.Fatal("unexpected IsCore classification")
+	}
+	RegisterAll(map[string]string{
+		"custom-batch-a": `<circle cx="12" cy="12" r="3"/>`,
+		"custom-batch-b": `<rect x="4" y="4" width="16" height="16" rx="2"/>`,
+	})
+	if Get("custom-batch-a") == nil || Get("custom-batch-b") == nil {
+		t.Fatal("expected batch registered icons to resolve")
+	}
 }

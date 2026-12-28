@@ -4,7 +4,6 @@ package startupui
 
 import (
 	"os"
-	"strings"
 
 	kiti18n "github.com/11ximi/lite-kit/i18n"
 	kitplatform "github.com/11ximi/lite-kit/platform"
@@ -12,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/11ximi/lite-ui/components"
+	"github.com/11ximi/lite-ui/internal/langutil"
 	"github.com/11ximi/lite-ui/tokens"
 )
 
@@ -80,15 +80,15 @@ func RegistryReader(displayName string) (enabled func() bool, silent func() bool
 // Start minimized) separated by an inset hairline divider.
 func Rows(cfg Config) {
 	d := cfg.Tokens
-	lang := normalizeLang(cfg.Lang)
+	lang := langutil.Normalize(cfg.Lang)
 
-	startupTitle := firstNonEmpty(cfg.StartupTitle, catalog.Translate(lang, "Launch at startup"))
-	startupDesc := firstNonEmpty(cfg.StartupDesc, catalog.Translate(lang, "Start automatically when you sign in to Windows."))
-	startupKey := firstNonEmpty(cfg.StartupKey, "launch-at-startup")
+	startupTitle := langutil.FirstNonEmpty(cfg.StartupTitle, catalog.Translate(lang, "Launch at startup"))
+	startupDesc := langutil.FirstNonEmpty(cfg.StartupDesc, catalog.Translate(lang, "Start automatically when you sign in to Windows."))
+	startupKey := langutil.FirstNonEmpty(cfg.StartupKey, "launch-at-startup")
 
-	silentTitle := firstNonEmpty(cfg.SilentTitle, catalog.Translate(lang, "Start minimized"))
-	silentDesc := firstNonEmpty(cfg.SilentDesc, catalog.Translate(lang, "Stay in the system tray without opening the main window."))
-	silentKey := firstNonEmpty(cfg.SilentKey, "start-minimized")
+	silentTitle := langutil.FirstNonEmpty(cfg.SilentTitle, catalog.Translate(lang, "Start minimized"))
+	silentDesc := langutil.FirstNonEmpty(cfg.SilentDesc, catalog.Translate(lang, "Stay in the system tray without opening the main window."))
+	silentKey := langutil.FirstNonEmpty(cfg.SilentKey, "start-minimized")
 
 	readEnabled := func() bool {
 		if cfg.Enabled != nil {
@@ -157,34 +157,11 @@ func Rows(cfg Config) {
 }
 
 func renderRow(d tokens.Tokens, key, title, desc string, sig *ui.Signal[bool], disabled func() bool, onChange func()) {
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
-	).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
-			if desc != "" {
-				ui.Text(desc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
-			}
-		})
+	components.SettingRow(d, title, desc, func() {
 		sw := ui.Switch(sig, "").Key(key).Label(title).Style(s.NoShrink(true))
 		if disabled != nil {
 			sw.Disabled(disabled).AccessDisabled(disabled)
 		}
 		sw.OnChange(onChange)
 	})
-}
-
-func normalizeLang(lang string) string {
-	norm := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(lang, "_", "-")))
-	if norm == "zh" || norm == "zh-cn" || norm == "zh-hans" {
-		return kiti18n.Chinese
-	}
-	return kiti18n.English
-}
-
-func firstNonEmpty(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
-	}
-	return b
 }

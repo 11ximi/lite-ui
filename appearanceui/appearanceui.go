@@ -14,6 +14,7 @@ import (
 
 	"github.com/11ximi/lite-ui/components"
 	"github.com/11ximi/lite-ui/icons"
+	"github.com/11ximi/lite-ui/internal/langutil"
 	"github.com/11ximi/lite-ui/tokens"
 )
 
@@ -54,33 +55,38 @@ type ThemeModeConfig struct {
 	Desc  string
 
 	// Current returns "system", "light", or "dark".
-	Current  func() string
+	Current func() string
+	// Watch optionally tracks host state revisions to resync the active mode
+	// without rebuilding the surrounding settings page.
+	Watch    func() uint64
 	OnChange func(mode string)
 }
 
 // ThemeModeRow renders the canonical Follow system / Light / Dark switcher row.
 func ThemeModeRow(cfg ThemeModeConfig) {
 	d := cfg.Tokens
-	lang := normalizeLang(cfg.Lang)
+	lang := langutil.Normalize(cfg.Lang)
 	t := func(key string) string { return catalog.Translate(lang, key) }
 
-	title := firstNonEmpty(cfg.Title, t("Color mode"))
-	desc := firstNonEmpty(cfg.Desc, t("Follow the system or choose light or dark."))
+	title := langutil.FirstNonEmpty(cfg.Title, t("Color mode"))
+	desc := langutil.FirstNonEmpty(cfg.Desc, t("Follow the system or choose light or dark."))
 
-	current := "system"
-	if cfg.Current != nil {
-		current = kittheme.Normalize(cfg.Current())
+	readCurrent := func() string {
+		if cfg.Current != nil {
+			return kittheme.Normalize(cfg.Current())
+		}
+		return "system"
 	}
-
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
-	).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
-			if desc != "" {
-				ui.Text(desc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
+	modeSig := ui.NewSignal(readCurrent())
+	if cfg.Watch != nil {
+		ui.Watch(cfg.Watch, func(uint64, uint64) {
+			if want := readCurrent(); modeSig.Peek() != want {
+				modeSig.Set(want)
 			}
 		})
+	}
+
+	components.SettingRow(d, title, desc, func() {
 		ui.Row().Key("appearance-mode").Style(
 			s.MinHeight(tokens.Scaled(tokens.ControlHeight)), s.Gap(2), s.Padding(2), s.Radius(tokens.ControlRadius),
 			s.Background(d.TrackBg), s.BorderWidth(1), s.BorderColor(d.Line2), s.Wrap(true),
@@ -94,30 +100,40 @@ func ThemeModeRow(cfg ThemeModeConfig) {
 			}
 			for _, m := range modes {
 				mode := m
-				selected := current == mode.id
-				bg, fg := s.Transparent, d.Text3
-				if selected {
-					bg, fg = d.Surface, d.Text
-					if d.Dark {
-						bg = d.Inset
-					}
-				}
+				selected := func() bool { return modeSig.Get() == mode.id }
 				btn := ui.ButtonBase().Key(mode.id).Label(mode.label).AccessSelected(selected).Style(
 					s.MinHeight(tokens.Scaled(tokens.ControlHeight-6)), s.Padding(3, 8), s.Gap(5), s.Radius(4),
-					s.FontSize(tokens.Scaled(tokens.MetaSize)), s.Background(bg), s.TextColor(fg),
+					s.FontSize(tokens.Scaled(tokens.MetaSize)),
+					s.Background(func() s.Color {
+						if !selected() {
+							return s.Transparent
+						}
+						if d.Dark {
+							return d.Inset
+						}
+						return d.Surface
+					}),
+					s.TextColor(func() s.Color {
+						if selected() {
+							return d.Text
+						}
+						return d.Text3
+					}),
 					s.Hover(s.Background(d.HoverSurface), s.TextColor(d.Text)),
 				)
 				btn.Children(func() {
 					if svg := icons.Get(mode.icon); svg != nil {
 						ui.Icon(svg).Style(s.FontSize(tokens.IconXs))
 					}
-					weight := s.FontWeight(500)
-					if selected {
-						weight = s.FontWeight(600)
-					}
-					ui.Text(mode.label).Style(s.SingleLine(true), weight)
+					ui.Text(mode.label).Style(s.SingleLine(true), s.FontWeight(func() s.Weight {
+						if selected() {
+							return 600
+						}
+						return 500
+					}))
 				})
 				btn.OnClick(func() {
+					modeSig.Set(mode.id)
 					if cfg.OnChange != nil {
 						cfg.OnChange(mode.id)
 					}
@@ -160,20 +176,20 @@ type AccentConfig struct {
 // input, and Apply/Reset actions.
 func AccentPicker(cfg AccentConfig) {
 	d := cfg.Tokens
-	lang := normalizeLang(cfg.Lang)
+	lang := langutil.Normalize(cfg.Lang)
 	t := func(key string) string { return catalog.Translate(lang, key) }
 	presets := cfg.Presets
 	if len(presets) == 0 {
 		presets = kittheme.AccentPresets
 	}
 
-	title := firstNonEmpty(cfg.Title, t("Accent color"))
-	desc := firstNonEmpty(cfg.Desc, t("Overrides the accent; reset restores the theme's own color."))
-	inputLabel := firstNonEmpty(cfg.InputLabel, t("Accent hex"))
-	applyLabel := firstNonEmpty(cfg.ApplyLabel, t("Apply"))
-	applyAccess := firstNonEmpty(cfg.ApplyAccessLabel, applyLabel)
-	resetLabel := firstNonEmpty(cfg.ResetLabel, t("Reset"))
-	resetAccess := firstNonEmpty(cfg.ResetAccessLabel, resetLabel)
+	title := langutil.FirstNonEmpty(cfg.Title, t("Accent color"))
+	desc := langutil.FirstNonEmpty(cfg.Desc, t("Overrides the accent; reset restores the theme's own color."))
+	inputLabel := langutil.FirstNonEmpty(cfg.InputLabel, t("Accent hex"))
+	applyLabel := langutil.FirstNonEmpty(cfg.ApplyLabel, t("Apply"))
+	applyAccess := langutil.FirstNonEmpty(cfg.ApplyAccessLabel, applyLabel)
+	resetLabel := langutil.FirstNonEmpty(cfg.ResetLabel, t("Reset"))
+	resetAccess := langutil.FirstNonEmpty(cfg.ResetAccessLabel, resetLabel)
 
 	readCurrent := func() string {
 		if cfg.Current != nil {
@@ -347,16 +363,16 @@ type FontConfig struct {
 // FontPicker renders the canonical Interface Font combobox row with Apply and Reset actions.
 func FontPicker(cfg FontConfig) {
 	d := cfg.Tokens
-	lang := normalizeLang(cfg.Lang)
+	lang := langutil.Normalize(cfg.Lang)
 	t := func(key string) string { return catalog.Translate(lang, key) }
 
-	title := firstNonEmpty(cfg.Title, t("Interface font"))
-	desc := firstNonEmpty(cfg.Desc, t("Choose an installed font; empty uses the built-in stack."))
-	placeholder := firstNonEmpty(cfg.Placeholder, t("Built-in font stack"))
-	applyLabel := firstNonEmpty(cfg.ApplyLabel, t("Apply"))
-	applyAccess := firstNonEmpty(cfg.ApplyAccessLabel, applyLabel+" "+title)
-	resetLabel := firstNonEmpty(cfg.ResetLabel, t("Reset"))
-	resetAccess := firstNonEmpty(cfg.ResetAccessLabel, resetLabel+" "+title)
+	title := langutil.FirstNonEmpty(cfg.Title, t("Interface font"))
+	desc := langutil.FirstNonEmpty(cfg.Desc, t("Choose an installed font; empty uses the built-in stack."))
+	placeholder := langutil.FirstNonEmpty(cfg.Placeholder, t("Built-in font stack"))
+	applyLabel := langutil.FirstNonEmpty(cfg.ApplyLabel, t("Apply"))
+	applyAccess := langutil.FirstNonEmpty(cfg.ApplyAccessLabel, applyLabel+" "+title)
+	resetLabel := langutil.FirstNonEmpty(cfg.ResetLabel, t("Reset"))
+	resetAccess := langutil.FirstNonEmpty(cfg.ResetAccessLabel, resetLabel+" "+title)
 
 	readCurrent := func() string {
 		if cfg.Current != nil {
@@ -563,14 +579,14 @@ type MaterialConfig struct {
 // followed by an inset divider and the linked Material Opacity slider row.
 func MaterialRows(cfg MaterialConfig) {
 	d := cfg.Tokens
-	lang := normalizeLang(cfg.Lang)
+	lang := langutil.Normalize(cfg.Lang)
 	t := func(key string) string { return catalog.Translate(lang, key) }
 
-	modeTitle := firstNonEmpty(cfg.ModeTitle, t("Window material"))
-	modeDesc := firstNonEmpty(cfg.ModeDesc, t("Adjust the window shell opacity; the content tint stays readable."))
-	opTitle := firstNonEmpty(cfg.OpacityTitle, t("Material opacity"))
-	opDesc := firstNonEmpty(cfg.OpacityDesc, t("Higher opacity keeps text easier to read."))
-	sliderLabel := firstNonEmpty(cfg.SliderLabel, t("Adjust Material Opacity"))
+	modeTitle := langutil.FirstNonEmpty(cfg.ModeTitle, t("Window material"))
+	modeDesc := langutil.FirstNonEmpty(cfg.ModeDesc, t("Adjust the window shell opacity; the content tint stays readable."))
+	opTitle := langutil.FirstNonEmpty(cfg.OpacityTitle, t("Material opacity"))
+	opDesc := langutil.FirstNonEmpty(cfg.OpacityDesc, t("Higher opacity keeps text easier to read."))
+	sliderLabel := langutil.FirstNonEmpty(cfg.SliderLabel, t("Adjust Material Opacity"))
 
 	modes := []string{tokens.MaterialGlass, tokens.MaterialTransparent, tokens.MaterialOpaque}
 	labels := []string{t("Glass"), t("Transparent"), t("Opaque")}
@@ -607,15 +623,7 @@ func MaterialRows(cfg MaterialConfig) {
 		})
 	}
 
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
-	).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(modeTitle).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
-			if modeDesc != "" {
-				ui.Text(modeDesc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
-			}
-		})
+	components.SettingRow(d, modeTitle, modeDesc, func() {
 		ui.Segmented(modeSig, labels...).Key("window-material").Label(modeTitle).
 			Style(s.FontSize(tokens.Scaled(tokens.BodySize))).
 			OnChange(func() {
@@ -629,15 +637,7 @@ func MaterialRows(cfg MaterialConfig) {
 	components.InsetDivider(d)
 
 	disabled := func() bool { return modeSig.Get() == 2 }
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true),
-	).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(opTitle).Style(s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500), s.TextColor(d.Text))
-			if opDesc != "" {
-				ui.Text(opDesc).Style(s.FontSize(tokens.Scaled(tokens.MetaSize)), s.TextColor(d.Text3), s.LineHeight(1.35))
-			}
-		})
+	components.SettingRow(d, opTitle, opDesc, func() {
 		ui.Row().Style(s.Width(210), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.StepSlider(opSig, tokens.MaterialMinOpacity, tokens.MaterialMaxOpacity, tokens.MaterialOpacityStep).
 				Key("material-opacity").Label(sliderLabel).
@@ -666,19 +666,4 @@ func MaterialRows(cfg MaterialConfig) {
 			)
 		})
 	})
-}
-
-func normalizeLang(lang string) string {
-	norm := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(lang, "_", "-")))
-	if norm == "zh" || norm == "zh-cn" || norm == "zh-hans" {
-		return kiti18n.Chinese
-	}
-	return kiti18n.English
-}
-
-func firstNonEmpty(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
-	}
-	return b
 }

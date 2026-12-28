@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	kiti18n "github.com/11ximi/lite-kit/i18n"
+
+	"github.com/11ximi/lite-ui/internal/langutil"
 )
 
 // LocalizedText holds paired English and Simplified Chinese strings for optional
@@ -34,15 +36,11 @@ func (l LocalizedText) IsEmpty() bool {
 }
 
 func isChinese(lang string) bool {
-	norm := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(lang, "_", "-")))
-	return norm == "zh" || norm == "zh-cn" || norm == "zh-hans" || norm == "zh-sg"
+	return langutil.IsChinese(lang)
 }
 
 func normalizeLang(lang string) string {
-	if isChinese(lang) {
-		return kiti18n.Chinese
-	}
-	return kiti18n.English
+	return langutil.Normalize(lang)
 }
 
 var catalog = kiti18n.New(map[string]string{

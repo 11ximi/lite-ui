@@ -165,3 +165,48 @@ func TestAppearanceSuiteAndDiagnostics(t *testing.T) {
 		t.Fatalf("MyGo 1.0 diagnostics non-empty: untracked=%v ownedWrites=%v staticEffects=%v", u, w, s)
 	}
 }
+
+func TestThemeModeRowReactiveWithoutDynamicOn(t *testing.T) {
+	d := tokens.For(kittheme.Dark, true)
+	mode := "system"
+	rev := ui.NewSignal(uint64(0))
+
+	tt := ui.NewTesterWith(func() {
+		ThemeModeRow(ThemeModeConfig{
+			Tokens:  d,
+			Lang:    "en",
+			Current: func() string { return mode },
+			Watch:   func() uint64 { return rev.Get() },
+			OnChange: func(next string) {
+				mode = next
+			},
+		})
+	}, 560, 120, ui.TesterOptions{Dark: true})
+	defer tt.Close()
+	tt.Frame()
+
+	// Click updates selected state directly without rebuilding the view tree.
+	if err := tt.Click("Dark"); err != nil {
+		t.Fatalf("click Dark failed: %v", err)
+	}
+	tt.Frame()
+	if mode != "dark" {
+		t.Fatalf("expected mode=dark, got %q", mode)
+	}
+	darkBtn, ok := tt.AccessByRole(ui.RoleButton, "Dark")
+	if !ok || !darkBtn.Selected {
+		t.Fatalf("expected Dark button selected reactively: ok=%v btn=%+v", ok, darkBtn)
+	}
+
+	// External host state update syncs via Watch.
+	mode = "light"
+	rev.Update(func(v uint64) uint64 { return v + 1 })
+	tt.Frame()
+	lightBtn, ok := tt.AccessByRole(ui.RoleButton, "Light")
+	if !ok || !lightBtn.Selected {
+		t.Fatalf("expected Light button selected after Watch sync: ok=%v btn=%+v", ok, lightBtn)
+	}
+	if u, w, s := tt.Untracked(), tt.OwnedWrites(), tt.StaticEffects(); len(u) > 0 || len(w) > 0 || len(s) > 0 {
+		t.Fatalf("MyGo 1.0 diagnostics non-empty: untracked=%v ownedWrites=%v staticEffects=%v", u, w, s)
+	}
+}

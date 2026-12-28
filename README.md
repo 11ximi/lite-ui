@@ -4,7 +4,9 @@
 
 `lite-ui` 构建在纯 Go、零 MyGo 依赖的底层基础库 [`lite-kit`](https://github.com/11ximi/lite-kit)（`theme`、`i18n`、`setup`、`platform`、`updater`）之上，目的是：
 - 让 `lite-kit` 始终保持纯 Go（`CGO_ENABLED=0`），完全不受 UI 框架升级影响；
-- 让 `lite-ui` 承载 **Lite 家族统一的品牌视觉语言** 与 **跨应用 100% 相同的独立功能模块**（安装/卸载程序、开机自启与静默启动、强调色选择器、软件更新面板），确保不同应用拥有一致的外观与交互体验。
+- 让 `lite-ui` 承载 **Lite 家族统一的品牌视觉语言**、**跨应用 100% 相同的独立功能模块**（安装/卸载程序、开机自启与静默启动、外观/材质、语言、软件更新面板）以及 **薄 MyGo 运行时桥接层**（`appkit`），确保不同应用拥有一致外观并消除重复宿主胶水。
+
+完整的三层项目定性与新功能归属判定标准见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 定位与边界原则
 
@@ -23,13 +25,14 @@
 | --- | --- | --- |
 | `tokens` | 基于 `lite-kit/theme` 派生 Arc 浅色/深色完整语义色（内置主题 O(1) 缓存）、WCAG ≥4.5:1 对比度兜底、`Scaled` 无障碍字号缩放、中性透明玻璃与 Win10 兜底材质辅助、圆角/控件尺寸及 `ui.Theme` 同步 | `Tokens`、`For`、`ForMode`、`Scaled`、`BuildUITheme`、`ApplyTheme`、`Contrast`、`ShellChromeWith`、`WorkspacePaneBgWith`、`CardGlassBg`、`PanelGlassMaterial`、`FallbackShellMaterial` |
 | `motion` | 统一 Arc 缓动曲线、弹簧参数、弹窗/横幅/遮罩进出场过渡，以及遵循系统「减弱动效」偏好的按压缩放 | `EaseStandard`、`EaseOut`、`SpringSmooth`、`ApplyPressScale`、`ModalTransition`、`BackdropTransition`、`ErrorBannerTransition` |
-| `icons` | 线程安全、按需懒解析的 24×24 线形（`1.45px`）SVG 图标库，支持运行期注册扩展 | `Get`、`Has`、`Register`、`Parse` |
-| `components` | 基于 MyGo 1.0 原生控件的轻量 Arc 样式原语 | `TitleBarLayout`、`InsetDivider`、`ActionButton`、`IconButton`、`DangerIconButton`、`Badge`、`IconBadge`、`Notice`、`ProgressBar` |
+| `icons` | 线程安全、按需懒解析的 24×24 线形（`1.45px`）通用 UI SVG 图标库，应用专属图标通过运行期批量注册扩展 | `Get`、`Has`、`IsCore`、`Register`、`RegisterAll`、`Parse` |
+| `components` | 基于 MyGo 1.0 原生控件的轻量 Arc 样式原语 | `TitleBarLayout`、`SettingRow`、`InsetDivider`、`ActionButton`、`IconButton`、`DangerIconButton`、`Badge`、`IconBadge`、`Notice`、`ProgressBar` |
 | `setupui` | 统一单表面原生 Windows 安装/卸载窗口：按内容自动定高、内置中英双语、原地升级检测、盘符根目录自动补子目录、开机自启与静默启动联动、细粒度进度更新（不重建整树）、进行中防关闭拦截、同卷快速卸载交接及 `RunWindow` 一键启动 | `Config`、`UI`、`New`、`Engine`、`NewKitEngine`、`RunWindow`、`BrandBitmapIcon`、`LocalizedText` |
 | `startupui` | 统一即时生效的「开机自动启动 + 静默启动（`--minimized`）」设置行，含禁用联动、写入失败自动回滚及 Windows 注册表读写辅助 | `Config`、`Rows`、`RegistryReader`、`RegistryApplier` |
-| `appearanceui` | 统一即时生效的外观设置套件：外观模式（跟随系统/浅色/深色）、强调色选择器、界面字体选择器与窗口材质/不透明度（玻璃/透明/不透明 + 50%～95% 滑杆） | `ThemeModeRow`、`AccentPicker`、`FontPicker`、`InstalledFonts`、`MaterialRows` |
+| `appearanceui` | 统一即时生效的外观设置套件：外观模式（跟随系统/浅色/深色，支持 Signal/Watch 响应式同步）、强调色选择器、界面字体选择器与窗口材质/不透明度（玻璃/透明/不透明 + 50%～95% 滑杆） | `ThemeModeRow`、`AccentPicker`、`FontPicker`、`InstalledFonts`、`MaterialRows` |
 | `languageui` | 统一即时生效的界面语言切换行，支持「跟随系统 / English / 简体中文」三段与「中文 / English」两段两种模式 | `Config`、`Row` |
 | `updateui` | 统一即时生效的软件更新设置块：自动检查 / 自动安装开关 + 内联版本检查与细粒度 `ProgressBar` 下载进度条 + 上下文操作按钮与错误提示 | `State`、`Kind`、`Config`、`Section` |
+| `appkit` | 薄 MyGo 运行时桥接层：统一 Setup CLI 分发与 `RepairInstallation`、`mygo.Updater` ↔ `lite-kit/updater` ↔ `updateui` 适配、静默启动更新确认、窗口主题/材质应用与托盘内存回收联动 | `HandleSetupCLI`、`HasMinimizedFlag`、`NewRepairFunc`、`NewMyGoUpdaterProvider`、`ConfirmMinimizedStart`、`SnapshotToUIState`、`SyncUpdateSignals`、`ApplyThemeSource`、`WindowVibrancy`、`WindowBackground`、`ApplyWindowMaterial`、`NewWindowIdleTrimmer` |
 
 ## 快速接入示例
 

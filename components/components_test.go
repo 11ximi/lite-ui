@@ -22,6 +22,9 @@ func TestComponentsRenderInteractAndDiagnostics(t *testing.T) {
 			IconBadge(d, "install", d.Accent, 52)
 			Badge("v1.0.0", d.Text2, d.SubtleFill)
 			Notice(d, "Warning banner", true)
+			SettingRow(d, "Demo setting", "Consistent Arc settings row.", func() {
+				Badge("On", d.Success, d.SuccessSoft)
+			})
 			InsetDivider(d)
 			ProgressBar(d, "prog", "Progress", prog, d.Accent)
 			ActionButton(d, ButtonPrimary, "go", "Install", "install").OnClick(func() { clicked = true })

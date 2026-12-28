@@ -1,5 +1,9 @@
 // Package icons provides a shared, lazy-parsed 24x24 stroke icon registry
 // (stroke-width 1.45, round caps/joins) for lite-* MyGo applications.
+//
+// Core generic UI icons live here. Application-specific domain icons (such as
+// container, SSH, or app-brand symbols) should be registered at app startup
+// via Register or RegisterAll rather than added to lite-ui.
 package icons
 
 import (
@@ -11,12 +15,55 @@ import (
 const svgPrefix = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">`
 const svgSuffix = `</svg>`
 
+// coreNames tracks generic UI icon names owned by lite-ui itself (excluding
+// legacy app-specific aliases retained in paths for backward compatibility).
+var coreNames = map[string]bool{
+	"install":      true,
+	"backup":       true,
+	"settings":     true,
+	"sliders":      true,
+	"sidebar":      true,
+	"palette":      true,
+	"wrench":       true,
+	"globe":        true,
+	"actions":      true,
+	"download":     true,
+	"refresh":      true,
+	"plus":         true,
+	"search":       true,
+	"play":         true,
+	"stop":         true,
+	"folder":       true,
+	"code":         true,
+	"star":         true,
+	"trash":        true,
+	"power":        true,
+	"chevron":      true,
+	"chevron-down": true,
+	"arrow-left":   true,
+	"edit":         true,
+	"check":        true,
+	"close":        true,
+	"memory":       true,
+	"disk":         true,
+	"load":         true,
+	"info":         true,
+	"alert":        true,
+	"moon":         true,
+	"sun":          true,
+	"system":       true,
+	"file-text":    true,
+	"network":      true,
+	"user":         true,
+	"move":         true,
+	"terminal":     true,
+}
+
 var (
 	mu    sync.RWMutex
 	paths = map[string]string{
+		// Core generic UI icons.
 		"terminal":     `<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/>`,
-		"music":        `<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>`,
-		"distros":      `<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`,
 		"install":      `<path d="M12 3v12m-4-4 4 4 4-4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>`,
 		"backup":       `<rect x="3" y="6" width="18" height="15" rx="2"/><path d="M3 11h18M9 15h6M7 3h10"/>`,
 		"settings":     `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>`,
@@ -55,6 +102,12 @@ var (
 		"network":      `<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>`,
 		"user":         `<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>`,
 		"move":         `<path d="M5 12h14m-6-6 6 6-6 6"/>`,
+
+		// Legacy app-specific icons kept solely for backward compatibility with
+		// existing lite-music / lite-wsl releases. New apps should register their
+		// own domain icons via Register / RegisterAll at startup.
+		"music":   `<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>`,
+		"distros": `<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`,
 	}
 	cache = make(map[string]*ui.SVG, 16)
 )
@@ -70,6 +123,26 @@ func Register(name, innerPath string) {
 	paths[name] = innerPath
 	delete(cache, name)
 	mu.Unlock()
+}
+
+// RegisterAll registers a batch of application-specific icon paths atomically
+// and invalidates any cached SVGs for overridden names.
+func RegisterAll(icons map[string]string) {
+	if len(icons) == 0 {
+		return
+	}
+	mu.Lock()
+	for name, inner := range icons {
+		paths[name] = inner
+		delete(cache, name)
+	}
+	mu.Unlock()
+}
+
+// IsCore reports whether name is part of lite-ui's built-in generic UI icon set
+// (as opposed to legacy compatibility aliases or app-registered domain icons).
+func IsCore(name string) bool {
+	return coreNames[name]
 }
 
 // Has reports whether a named icon is registered.
