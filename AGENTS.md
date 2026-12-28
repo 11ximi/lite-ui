@@ -49,6 +49,8 @@ lite-ui/
 ├── languageui/      # 即时保存的界面语言切换行
 ├── updateui/        # 即时保存的软件更新开关、内联状态/进度条与操作区
 ├── appkit/          # 薄 MyGo 运行时桥接层（Setup CLI、MyGo Updater 适配、窗口材质与内存回收联动）
+├── e2e/             # 按构建标签接入 MyGo 自动化调试（e2e → plugins/automation，e2e_headless → apptest）
+├── trayui/          # 统一 Arc 风格托盘面板（Flyout + 玻璃表面、媒体卡片、操作行/开关/行内按钮）与 Linux 原生菜单回退
 └── internal/
     └── langutil/    # 内部语言归一化与字符串兜底辅助
 ```
