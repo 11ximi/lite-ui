@@ -1,5 +1,8 @@
 // Package trayui renders the shared Arc-style tray panel used by the lite-*
-// desktop apps: a compact glass panel opened from the notification-area icon.
+// desktop apps: a compact action menu opened from the notification-area
+// icon. It deliberately keeps only the app's action rows, close to the density
+// of a native notification-area menu, instead of chrome that repeats what the
+// main window already shows.
 //
 // An app supplies a snapshot builder (Panel) and, where it needs one, the
 // theme tokens and interface font. The same snapshot also builds the native
@@ -21,21 +24,15 @@ import (
 )
 
 const (
-	// DefaultWidth is the panel width in DIPs when Options.Width is unset.
-	DefaultWidth = 300
+	// DefaultWidth is the panel width in DIPs when Options.Width is unset. It
+	// stays close to the width of a native notification-area menu.
+	DefaultWidth = 248
 	// DefaultMaxHeight bounds the panel height in DIPs when Options.MaxHeight is unset.
-	DefaultMaxHeight = 520
+	DefaultMaxHeight = 480
 )
 
 // Panel is an immutable snapshot of what the tray panel shows.
 type Panel struct {
-	// AppName and AppIcon head the panel; AppIcon is a PNG image.
-	AppName string
-	AppIcon []byte
-	// Status is the quiet second line under the app name (a tooltip summary).
-	Status string
-	// Media, when set, renders a now-playing card above the sections.
-	Media *Media
 	// Sections are groups of rows separated by hairlines.
 	Sections []Section
 }
@@ -72,16 +69,6 @@ type RowButton struct {
 	Disabled bool
 	Danger   bool
 	OnClick  func()
-}
-
-// Media is the optional now-playing card.
-type Media struct {
-	Title, Subtitle string
-	Playing         bool
-	Empty           bool // no current track: the transport buttons are disabled
-
-	PreviousLabel, PlayLabel, PauseLabel, NextLabel string
-	OnPrevious, OnPlayPause, OnNext                 func()
 }
 
 // Options configures a Controller or View.
@@ -241,26 +228,20 @@ func renderPanel(d tokens.Tokens, p Panel, opts Options, vib bool, closePanel fu
 	}
 
 	col := ui.Column().Key("trayui-panel").Style(
-		s.Width(float32(opts.Width)), s.Gap(2),
-		s.Padding(6, 6, 6, 6),
+		s.Width(float32(opts.Width)), s.Gap(0),
+		s.Padding(4, 4, 4, 4),
 		s.Background(bg), s.Radius(12),
 		s.BorderWidth(1), s.BorderColor(d.BorderSubtle),
 		s.Overflow(s.Clip),
 	)
 	col.Children(func() {
-		if p.AppName != "" || p.Status != "" || len(p.AppIcon) > 0 {
-			renderHeader(d, p)
-		}
-		if p.Media != nil {
-			renderMedia(d, p.Media, act)
-		}
 		if len(p.Sections) > 0 {
 			scroll := ui.ScrollView().Key("trayui-sections").Style(
 				s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
 			)
 			scroll.Children(func() {
 				for i, sec := range p.Sections {
-					if i > 0 || p.AppName != "" || p.Media != nil {
+					if i > 0 {
 						sectionDivider(d)
 					}
 					renderSection(d, i, sec, act)
@@ -270,112 +251,8 @@ func renderPanel(d tokens.Tokens, p Panel, opts Options, vib bool, closePanel fu
 	})
 }
 
-func renderHeader(d tokens.Tokens, p Panel) {
-	var img ui.ImageSource
-	if len(p.AppIcon) > 0 {
-		if src, err := ui.DecodeImage(p.AppIcon); err == nil {
-			img = src
-		}
-	}
-	ui.Row().Key("trayui-header").Style(
-		s.Width(s.Fill), s.Padding(8, 8, 10, 8), s.Gap(10), s.Align(s.Center),
-	).Children(func() {
-		if img != nil {
-			ui.Image(func() ui.ImageSource { return img }).Fit(ui.Cover).Style(
-				s.Width(30), s.Height(30), s.Radius(8), s.NoShrink(true),
-			)
-		}
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			if p.AppName != "" {
-				ui.Text(p.AppName).Style(
-					s.FontSize(tokens.Scaled(14)), s.FontWeight(600),
-					s.TextColor(d.Text), s.SingleLine(true),
-				)
-			}
-			if p.Status != "" {
-				ui.Text(p.Status).Style(
-					s.FontSize(tokens.Scaled(tokens.MetaSize)),
-					s.TextColor(d.Text3), s.SingleLine(true),
-				)
-			}
-		})
-	})
-}
-
-func renderMedia(d tokens.Tokens, m *Media, act func(func()) func()) {
-	if m == nil {
-		return
-	}
-	ui.Column().Key("trayui-media").Style(
-		s.Width(s.Fill), s.Gap(8), s.Padding(10, 10, 10, 10),
-		s.Radius(tokens.RowRadius),
-		s.Background(d.WellBg), s.BorderWidth(1), s.BorderColor(d.BorderSubtle),
-	).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(1), s.MinWidth(0)).Children(func() {
-			title := m.Title
-			if title == "" {
-				title = "—"
-			}
-			ui.Text(title).Style(
-				s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(600),
-				s.TextColor(d.Text), s.SingleLine(true),
-			)
-			if m.Subtitle != "" {
-				ui.Text(m.Subtitle).Style(
-					s.FontSize(tokens.Scaled(tokens.MetaSize)),
-					s.TextColor(d.Text3), s.SingleLine(true),
-				)
-			}
-		})
-		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			transportButton(d, "previous", m.PreviousLabel, false, m.Empty, act(m.OnPrevious))
-			playLabel := m.PlayLabel
-			icon := "play"
-			if m.Playing {
-				playLabel = m.PauseLabel
-				icon = "pause"
-			}
-			transportButton(d, icon, playLabel, true, m.Empty, act(m.OnPlayPause))
-			transportButton(d, "next", m.NextLabel, false, m.Empty, act(m.OnNext))
-		})
-	})
-}
-
-func transportButton(d tokens.Tokens, iconName, label string, primary, disabled bool, onClick func()) {
-	key := "trayui-media-" + iconName
-	size := float32(34)
-	if primary {
-		size = 38
-	}
-	bg := d.Line1
-	fg := d.Text2
-	hoverBg := d.Line2
-	if primary {
-		bg, fg, hoverBg = d.AccentFill, d.OnAccent, d.AccentHover
-	}
-	if disabled {
-		bg, fg, hoverBg = s.Transparent, d.Muted, s.Transparent
-	}
-	btn := ui.ButtonBase().Key(key).Label(label).Tooltip(label).
-		Disabled(disabled).AccessDisabled(disabled).OnClick(onClick).
-		Style(
-			s.Width(size), s.Height(size), s.Radius(size/2),
-			s.Align(s.Center), s.Justify(s.Center),
-			s.Background(bg), s.TextColor(fg),
-			s.Hover(s.Background(hoverBg)),
-			s.FocusVisible(s.BorderWidth(1), s.BorderColor(d.Accent)),
-			motion.ColorOutTransition(),
-		)
-	btn.Children(func() {
-		if svg := icons.Get(iconName); svg != nil {
-			ui.Icon(svg).Style(s.FontSize(16), s.NoShrink(true))
-		}
-	})
-	motion.ApplyPressScale(btn)
-}
-
 func sectionDivider(d tokens.Tokens) {
-	ui.Box().Style(s.Width(s.Fill), s.Padding(3, 8), s.NoShrink(true)).Children(func() {
+	ui.Box().Style(s.Width(s.Fill), s.Padding(3, 4), s.NoShrink(true)).Children(func() {
 		ui.Divider().Style(s.Height(1), s.Width(s.Fill), s.Background(d.Line1))
 	})
 }
@@ -383,7 +260,7 @@ func sectionDivider(d tokens.Tokens) {
 func renderSection(d tokens.Tokens, index int, sec Section, act func(func()) func()) {
 	if sec.Title != "" {
 		ui.Text(sec.Title).Style(
-			s.Padding(6, 10, 2, 10), s.Width(s.Fill),
+			s.Padding(4, 7, 2, 7), s.Width(s.Fill),
 			s.FontSize(tokens.Scaled(tokens.CaptionSize)), s.FontWeight(600),
 			s.TextColor(d.Text3), s.SingleLine(true),
 		)
@@ -435,14 +312,14 @@ func renderRow(d tokens.Tokens, key string, row Row, act func(func()) func()) {
 	}
 
 	rowEl := ui.Row().Key("row-"+key).Style(
-		s.Width(s.Fill), s.MinHeight(36), s.Padding(2, 4),
-		s.Gap(4), s.Align(s.Center), s.NoShrink(true),
+		s.Width(s.Fill), s.MinHeight(28), s.Padding(0, 1),
+		s.Align(s.Center), s.NoShrink(true),
 	)
 	rowEl.Children(func() {
 		mainAttrs := []s.Attr{
 			s.Direction(s.Horizontal), s.Grow(1), s.MinWidth(0),
-			s.Padding(6, 8), s.Gap(8), s.Align(s.Center),
-			s.Radius(tokens.ControlRadius),
+			s.Padding(3, 6), s.Gap(6), s.Align(s.Center),
+			s.Radius(tokens.ChipRadius),
 		}
 		var main ui.Element
 		if row.OnClick != nil && !row.Disabled {
@@ -462,22 +339,21 @@ func renderRow(d tokens.Tokens, key string, row Row, act func(func()) func()) {
 			if row.Icon != "" {
 				if svg := icons.Get(row.Icon); svg != nil {
 					ui.Icon(svg).Style(
-						s.FontSize(16), s.TextColor(iconColor), s.NoShrink(true),
+						s.FontSize(tokens.IconMd), s.TextColor(iconColor), s.NoShrink(true),
 					)
 				}
 			}
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-				ui.Text(row.Label).Style(
-					s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500),
-					s.TextColor(labelColor), s.SingleLine(true),
+			ui.Text(row.Label).Style(
+				s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500),
+				s.TextColor(labelColor), s.SingleLine(true),
+				s.Grow(1), s.MinWidth(0),
+			)
+			if row.Subtitle != "" {
+				ui.Text(row.Subtitle).Style(
+					s.FontSize(tokens.Scaled(tokens.MetaSize)),
+					s.TextColor(subColor), s.SingleLine(true),
 				)
-				if row.Subtitle != "" {
-					ui.Text(row.Subtitle).Style(
-						s.FontSize(tokens.Scaled(tokens.MetaSize)),
-						s.TextColor(subColor), s.SingleLine(true),
-					)
-				}
-			})
+			}
 		})
 
 		if row.Switch {
@@ -493,15 +369,15 @@ func renderRow(d tokens.Tokens, key string, row Row, act func(func()) func()) {
 		} else if row.Checked {
 			if svg := icons.Get("check"); svg != nil {
 				ui.Icon(svg).Style(
-					s.FontSize(15), s.TextColor(d.Accent),
-					s.Margin(0, 6, 0, 0), s.NoShrink(true),
+					s.FontSize(tokens.IconSm), s.TextColor(d.Accent),
+					s.Margin(0, 4, 0, 0), s.NoShrink(true),
 				)
 			}
 		}
 		if row.Hint != "" {
 			ui.Text(row.Hint).Style(
 				s.FontSize(tokens.Scaled(tokens.CaptionSize)), s.TextColor(d.Text3),
-				s.Padding(0, 6, 0, 0), s.NoShrink(true),
+				s.Padding(0, 4, 0, 0), s.NoShrink(true),
 			)
 		}
 		for _, b := range row.Buttons {
