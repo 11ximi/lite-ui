@@ -133,14 +133,14 @@ func TestMenuSeparatesSections(t *testing.T) {
 func liteMusicPanel() Panel {
 	return Panel{
 		Sections: []Section{
-			{Rows: []Row{{Key: "open", Label: "Open Lite Music", OnClick: func() {}}}},
+			{Rows: []Row{{Key: "open", Label: "Open", OnClick: func() {}}}},
 			{Rows: []Row{
-				{Key: "like", Icon: "heart", Label: "Like/Unlike", OnClick: func() {}},
+				{Key: "like", Icon: "heart", Label: "Like", OnClick: func() {}},
 				{Key: "lyrics", Label: "Show Desktop Lyrics", Switch: true, Checked: true, OnClick: func() {}},
 				{Key: "lyrics-lock", Label: "Lock Desktop Lyrics", OnClick: func() {}},
 			}},
 			{Rows: []Row{{Key: "settings", Icon: "settings", Label: "Settings…", OnClick: func() {}}}},
-			{Rows: []Row{{Key: "quit", Icon: "power", Label: "Quit Lite Music", OnClick: func() {}}}},
+			{Rows: []Row{{Key: "quit", Icon: "power", Label: "Quit", OnClick: func() {}}}},
 		},
 	}
 }
@@ -150,14 +150,14 @@ func TestPanelCompactLayout(t *testing.T) {
 	tt := ui.NewTester(View(func() Panel { return liteMusicPanel() }, Options{}), 300, 480)
 	defer tt.Close()
 
-	open, ok := tt.Find("Open Lite Music")
+	open, ok := tt.Find("Open")
 	if !ok {
 		t.Fatal("open row missing")
 	}
 	if open.W > DefaultWidth-8 {
 		t.Fatalf("row width = %.1f, want compact panel width %d", open.W, DefaultWidth)
 	}
-	quit, ok := tt.Find("Quit Lite Music")
+	quit, ok := tt.Find("Quit")
 	if !ok {
 		t.Fatal("quit row missing")
 	}
@@ -193,11 +193,14 @@ func TestExportTrayPreviews(t *testing.T) {
 	} {
 		ui.TakeTurn(t)
 		view := View(func() Panel { return liteMusicPanel() }, Options{})
-		tt := ui.NewTesterWith(view, DefaultWidth, 480, ui.TesterOptions{Dark: tc.dark})
-		if b, ok := tt.Find("Quit Lite Music"); ok {
+		// The flyout hugs content between MinWidth and Width. Preview at the
+		// width this English snapshot measures so no row is ellipsized.
+		const previewWidth = 204
+		tt := ui.NewTesterWith(view, previewWidth, 480, ui.TesterOptions{Dark: tc.dark})
+		if b, ok := tt.Find("Quit"); ok {
 			height := float32(int(b.Y + b.H + 8))
 			tt.Close()
-			tt = ui.NewTesterWith(view, DefaultWidth, height, ui.TesterOptions{Dark: tc.dark})
+			tt = ui.NewTesterWith(view, previewWidth, height, ui.TesterOptions{Dark: tc.dark})
 		}
 		tt.Frame()
 		f, err := os.Create(filepath.Join(dir, tc.name))
