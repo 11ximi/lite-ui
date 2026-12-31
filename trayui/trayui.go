@@ -24,9 +24,14 @@ import (
 )
 
 const (
-	// DefaultWidth is the panel width in DIPs when Options.Width is unset. It
-	// stays close to the width of a native notification-area menu.
+	// DefaultWidth is the widest the panel may grow, in DIPs, when
+	// Options.Width is unset. The window hugs its action rows up to this
+	// bound, as a native notification-area menu does.
 	DefaultWidth = 248
+	// DefaultMinWidth is the narrowest the panel may shrink, in DIPs, when
+	// Options.MinWidth is unset, so short action lists keep a comfortable
+	// target and a steady look.
+	DefaultMinWidth = 168
 	// DefaultMaxHeight bounds the panel height in DIPs when Options.MaxHeight is unset.
 	DefaultMaxHeight = 480
 )
@@ -77,8 +82,11 @@ type Options struct {
 	Tokens func(sysDark bool) tokens.Tokens
 	// Font is the interface font stack applied to the panel.
 	Font string
-	// Width is the panel width in DIPs; 0 uses DefaultWidth.
+	// Width bounds the panel from above, in DIPs; 0 uses DefaultWidth.
 	Width int
+	// MinWidth bounds the panel from below, in DIPs; 0 uses
+	// DefaultMinWidth.
+	MinWidth int
 	// MaxHeight bounds the panel height in DIPs; 0 uses DefaultMaxHeight.
 	MaxHeight int
 }
@@ -86,6 +94,12 @@ type Options struct {
 func (o Options) normalized() Options {
 	if o.Width <= 0 {
 		o.Width = DefaultWidth
+	}
+	if o.MinWidth <= 0 {
+		o.MinWidth = DefaultMinWidth
+	}
+	if o.MinWidth > o.Width {
+		o.MinWidth = o.Width
 	}
 	if o.MaxHeight <= 0 {
 		o.MaxHeight = DefaultMaxHeight
@@ -160,8 +174,8 @@ func (c *Controller) Open() *mygo.Window {
 		Placement:    mygo.PlacementBottom,
 		Gap:          6,
 		FitContent:   true,
-		MinWidth:     c.opts.Width,
-		MaxWidth:     c.opts.Width + 32,
+		MinWidth:     c.opts.MinWidth,
+		MaxWidth:     c.opts.Width,
 		MaxHeight:    c.opts.MaxHeight,
 		Focusable:    true,
 		Shadow:       true,
@@ -228,8 +242,8 @@ func renderPanel(d tokens.Tokens, p Panel, opts Options, vib bool, closePanel fu
 	}
 
 	col := ui.Column().Key("trayui-panel").Style(
-		s.Width(float32(opts.Width)), s.Gap(0),
-		s.Padding(4, 4, 4, 4),
+		s.Width(s.Fill), s.MinWidth(float32(opts.MinWidth)), s.MaxWidth(float32(opts.Width)),
+		s.Gap(0), s.Padding(4, 4, 4, 4),
 		s.Background(bg), s.Radius(12),
 		s.BorderWidth(1), s.BorderColor(d.BorderSubtle),
 		s.Overflow(s.Clip),
