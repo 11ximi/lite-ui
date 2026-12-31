@@ -5,41 +5,12 @@ import "github.com/egoist/mygo"
 // Menu builds the native tray menu from a panel snapshot. It is the Linux
 // fallback (and an accessible equivalent) of the Arc panel: rows with buttons
 // become submenus carrying those actions, switches and checked rows become
-// checkboxes, and sections separate with dividers.
+// checkboxes, and sections separate with dividers. Like the panel it carries
+// only the app's action rows.
 func Menu(p Panel) *mygo.Menu {
 	items := make([]*mygo.MenuItem, 0, 8)
-	if p.AppName != "" || p.Status != "" {
-		label := p.AppName
-		if p.Status != "" {
-			if label != "" {
-				label += " · "
-			}
-			label += p.Status
-		}
-		items = append(items, &mygo.MenuItem{ID: "trayui-header", Label: label, Disabled: true})
-	}
-	if m := p.Media; m != nil {
-		title := m.Title
-		if title == "" {
-			title = "—"
-		}
-		if m.Subtitle != "" {
-			title += " — " + m.Subtitle
-		}
-		items = append(items, &mygo.MenuItem{ID: "trayui-media-title", Label: title, Disabled: true})
-		play := m.PlayLabel
-		if m.Playing && m.PauseLabel != "" {
-			play = m.PauseLabel
-		}
-		media := []*mygo.MenuItem{
-			{ID: "trayui-media-previous", Label: m.PreviousLabel, Disabled: m.Empty || m.OnPrevious == nil, Click: menuClick(m.OnPrevious)},
-			{ID: "trayui-media-play", Label: play, Disabled: m.Empty || m.OnPlayPause == nil, Click: menuClick(m.OnPlayPause)},
-			{ID: "trayui-media-next", Label: m.NextLabel, Disabled: m.Empty || m.OnNext == nil, Click: menuClick(m.OnNext)},
-		}
-		items = append(items, media...)
-	}
 	for i, sec := range p.Sections {
-		if len(items) > 0 && i >= 0 {
+		if i > 0 {
 			items = append(items, mygo.Separator())
 		}
 		if sec.Title != "" {

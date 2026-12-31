@@ -1,6 +1,9 @@
 package trayui
 
 import (
+	"image/png"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -9,22 +12,8 @@ import (
 
 func TestPanelRendersAndActs(t *testing.T) {
 	ui.TakeTurn(t)
-	played, opened, toggled, started := 0, 0, 0, 0
+	opened, toggled, started := 0, 0, 0
 	panel := Panel{
-		AppName: "Lite Demo",
-		Status:  "Running · 2",
-		Media: &Media{
-			Title:         "Song A",
-			Subtitle:      "Artist B",
-			Playing:       true,
-			PreviousLabel: "Previous",
-			PlayLabel:     "Play",
-			PauseLabel:    "Pause",
-			NextLabel:     "Next",
-			OnPrevious:    func() { played++ },
-			OnPlayPause:   func() { played++ },
-			OnNext:        func() { played++ },
-		},
 		Sections: []Section{
 			{Rows: []Row{
 				{Key: "open", Label: "Open Demo", Hint: "Alt+D", OnClick: func() { opened++ }},
@@ -39,10 +28,10 @@ func TestPanelRendersAndActs(t *testing.T) {
 		},
 	}
 
-	tt := ui.NewTester(View(func() Panel { return panel }, Options{Tokens: nil, Width: 300}), 340, 520)
+	tt := ui.NewTester(View(func() Panel { return panel }, Options{Tokens: nil, Width: 300}), 340, 360)
 	defer tt.Close()
 
-	for _, want := range []string{"Lite Demo", "Running · 2", "Song A", "Artist B", "Open Demo", "Alt+D", "Show lyrics", "Liked", "Distros", "Ubuntu", "Running"} {
+	for _, want := range []string{"Open Demo", "Alt+D", "Show lyrics", "Liked", "Distros", "Ubuntu", "Running"} {
 		if !tt.HasText(want) {
 			t.Fatalf("panel missing %q; texts=%v", want, tt.Texts())
 		}
@@ -52,12 +41,6 @@ func TestPanelRendersAndActs(t *testing.T) {
 	}
 	if opened != 1 {
 		t.Fatalf("open clicks = %d", opened)
-	}
-	if err := tt.Click("Pause"); err != nil {
-		t.Fatalf("click media pause: %v", err)
-	}
-	if played != 1 {
-		t.Fatalf("media clicks = %d", played)
 	}
 	if err := tt.Click("Show lyrics"); err != nil {
 		t.Fatalf("click switch: %v", err)
@@ -87,20 +70,8 @@ func TestPanelRendersAndActs(t *testing.T) {
 }
 
 func TestMenuMirrorsPanel(t *testing.T) {
-	played, opened, started := 0, 0, 0
+	opened, started := 0, 0
 	panel := Panel{
-		AppName: "Lite Demo",
-		Status:  "Running · 2",
-		Media: &Media{
-			Title:         "Song A",
-			Subtitle:      "Artist B",
-			Playing:       false,
-			PreviousLabel: "Previous",
-			PlayLabel:     "Play",
-			PauseLabel:    "Pause",
-			NextLabel:     "Next",
-			OnPlayPause:   func() { played++ },
-		},
 		Sections: []Section{
 			{Rows: []Row{
 				{Key: "open", Label: "Open Demo", OnClick: func() { opened++ }},
@@ -129,13 +100,8 @@ func TestMenuMirrorsPanel(t *testing.T) {
 	if opened != 1 {
 		t.Fatalf("open clicks = %d", opened)
 	}
-	if it := byID["trayui-media-play"]; it == nil || it.Disabled {
-		t.Fatalf("media play item wrong: %+v", it)
-	} else {
-		it.Click(it, nil)
-		if played != 1 {
-			t.Fatalf("media clicks = %d", played)
-		}
+	if byID["trayui-header"] != nil || byID["trayui-media-title"] != nil {
+		t.Fatal("menu should carry only action rows")
 	}
 	lyrics := byID["lyrics"]
 	if lyrics == nil || lyrics.Type != mygo.MenuItemCheckbox || !lyrics.Checked {
@@ -151,9 +117,98 @@ func TestMenuMirrorsPanel(t *testing.T) {
 	}
 }
 
-func TestMenuHeaderItems(t *testing.T) {
-	menu := Menu(Panel{AppName: "Lite Demo", Status: "Idle"})
-	if items := menu.Items(); len(items) == 0 || items[0].Label != "Lite Demo · Idle" || !items[0].Disabled {
-		t.Fatalf("header item wrong: %+v", items)
+func TestMenuSeparatesSections(t *testing.T) {
+	menu := Menu(Panel{Sections: []Section{
+		{Rows: []Row{{Key: "a", Label: "First"}}},
+		{Rows: []Row{{Key: "b", Label: "Second"}}},
+	}})
+	items := menu.Items()
+	if len(items) != 3 || items[0].Label != "First" || items[1].Label != "" || items[2].Label != "Second" {
+		t.Fatalf("menu items wrong: %+v", items)
+	}
+}
+
+// liteMusicPanel mirrors the Lite Music tray snapshot so the compact layout is
+// measured against the busiest panel in the family.
+func liteMusicPanel() Panel {
+	return Panel{
+		Sections: []Section{
+			{Rows: []Row{{Key: "open", Label: "Open Lite Music", OnClick: func() {}}}},
+			{Rows: []Row{
+				{Key: "like", Icon: "heart", Label: "Like/Unlike", OnClick: func() {}},
+				{Key: "lyrics", Label: "Show Desktop Lyrics", Switch: true, Checked: true, OnClick: func() {}},
+				{Key: "lyrics-lock", Label: "Lock Desktop Lyrics", OnClick: func() {}},
+			}},
+			{Rows: []Row{{Key: "settings", Icon: "settings", Label: "Settings…", OnClick: func() {}}}},
+			{Rows: []Row{{Key: "quit", Icon: "power", Label: "Quit Lite Music", OnClick: func() {}}}},
+		},
+	}
+}
+
+func TestPanelCompactLayout(t *testing.T) {
+	ui.TakeTurn(t)
+	tt := ui.NewTester(View(func() Panel { return liteMusicPanel() }, Options{}), 300, 480)
+	defer tt.Close()
+
+	open, ok := tt.Find("Open Lite Music")
+	if !ok {
+		t.Fatal("open row missing")
+	}
+	if open.W > DefaultWidth-8 {
+		t.Fatalf("row width = %.1f, want compact panel width %d", open.W, DefaultWidth)
+	}
+	quit, ok := tt.Find("Quit Lite Music")
+	if !ok {
+		t.Fatal("quit row missing")
+	}
+	if quit.Y+quit.H > 210 {
+		t.Fatalf("compact panel bottom = %.1f, want <= 210 DIP", quit.Y+quit.H)
+	}
+	if open.H > 28 {
+		t.Fatalf("row height = %.1f, want <= 28 DIP", open.H)
+	}
+	if got := tt.Untracked(); len(got) != 0 {
+		t.Fatalf("untracked reads: %+v", got)
+	}
+	if got := tt.OwnedWrites(); len(got) != 0 {
+		t.Fatalf("owned writes: %+v", got)
+	}
+}
+
+// Set LITE_UI_TRAY_PREVIEW_DIR to export light and dark compact panel previews.
+func TestExportTrayPreviews(t *testing.T) {
+	dir := os.Getenv("LITE_UI_TRAY_PREVIEW_DIR")
+	if dir == "" {
+		t.Skip("set LITE_UI_TRAY_PREVIEW_DIR to export tray preview screenshots")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		dark bool
+	}{
+		{"tray-lite-music-dark.png", true},
+		{"tray-lite-music-light.png", false},
+	} {
+		ui.TakeTurn(t)
+		view := View(func() Panel { return liteMusicPanel() }, Options{})
+		tt := ui.NewTesterWith(view, DefaultWidth, 480, ui.TesterOptions{Dark: tc.dark})
+		if b, ok := tt.Find("Quit Lite Music"); ok {
+			height := float32(int(b.Y + b.H + 8))
+			tt.Close()
+			tt = ui.NewTesterWith(view, DefaultWidth, height, ui.TesterOptions{Dark: tc.dark})
+		}
+		tt.Frame()
+		f, err := os.Create(filepath.Join(dir, tc.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, tt.Image()); err != nil {
+			f.Close()
+			t.Fatal(err)
+		}
+		f.Close()
+		tt.Close()
 	}
 }
