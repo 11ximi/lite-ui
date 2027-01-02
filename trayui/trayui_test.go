@@ -175,6 +175,83 @@ func TestPanelCompactLayout(t *testing.T) {
 	}
 }
 
+func TestFamilyPanelSkeleton(t *testing.T) {
+	ui.TakeTurn(t)
+	var calls []string
+	panel := FamilyPanel(FamilyOptions{
+		Labels:   FamilyLabels{Show: "Show window", Settings: "Settings…", Quit: "Quit"},
+		Show:     func() { calls = append(calls, "show") },
+		Settings: func() { calls = append(calls, "settings") },
+		Quit:     func() { calls = append(calls, "quit") },
+		Extra: []Section{{Rows: []Row{
+			{Key: "pause", Icon: "pause", Label: "Pause", OnClick: func() { calls = append(calls, "pause") }},
+		}}},
+	})
+	var keys []string
+	for _, sec := range panel.Sections {
+		for _, row := range sec.Rows {
+			keys = append(keys, row.Key)
+		}
+	}
+	if len(keys) != 4 || keys[0] != "show" || keys[1] != "pause" || keys[2] != "settings" || keys[3] != "quit" {
+		t.Fatalf("family row order = %v, want [show pause settings quit]", keys)
+	}
+
+	tt := ui.NewTester(View(func() Panel { return panel }, Options{}), 260, 240)
+	defer tt.Close()
+	for _, label := range []string{"Show window", "Pause", "Settings…", "Quit"} {
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("click %q: %v", label, err)
+		}
+	}
+	want := []string{"show", "pause", "settings", "quit"}
+	if len(calls) != len(want) {
+		t.Fatalf("calls = %v, want %v", calls, want)
+	}
+	for i := range want {
+		if calls[i] != want[i] {
+			t.Fatalf("calls = %v, want %v", calls, want)
+		}
+	}
+}
+
+func TestRowHintStaysInsideHoverTarget(t *testing.T) {
+	ui.TakeTurn(t)
+	opened := 0
+	panel := Panel{Sections: []Section{{Rows: []Row{
+		{Key: "open", Label: "Open Demo", Hint: "Alt+D", OnClick: func() { opened++ }},
+	}}}}
+	tt := ui.NewTester(View(func() Panel { return panel }, Options{}), 260, 120)
+	defer tt.Close()
+	if err := tt.Click("Alt+D"); err != nil {
+		t.Fatalf("click hint: %v", err)
+	}
+	if opened != 1 {
+		t.Fatalf("clicking the hint did not reach the row: clicks=%d", opened)
+	}
+}
+
+func TestRowsReserveIconColumn(t *testing.T) {
+	ui.TakeTurn(t)
+	panel := Panel{Sections: []Section{{Rows: []Row{
+		{Key: "icon", Icon: "heart", Label: "With icon"},
+		{Key: "plain", Label: "No icon"},
+	}}}}
+	tt := ui.NewTester(View(func() Panel { return panel }, Options{}), 260, 160)
+	defer tt.Close()
+	withIcon, ok := tt.Find("With icon")
+	if !ok {
+		t.Fatal("icon row missing")
+	}
+	plain, ok := tt.Find("No icon")
+	if !ok {
+		t.Fatal("plain row missing")
+	}
+	if withIcon.X != plain.X {
+		t.Fatalf("label left edges differ: with icon %.1f, without %.1f", withIcon.X, plain.X)
+	}
+}
+
 // Set LITE_UI_TRAY_PREVIEW_DIR to export light and dark compact panel previews.
 func TestExportTrayPreviews(t *testing.T) {
 	dir := os.Getenv("LITE_UI_TRAY_PREVIEW_DIR")
@@ -195,7 +272,7 @@ func TestExportTrayPreviews(t *testing.T) {
 		view := View(func() Panel { return liteMusicPanel() }, Options{})
 		// The flyout hugs content between MinWidth and Width. Preview at the
 		// width this English snapshot measures so no row is ellipsized.
-		const previewWidth = 204
+		const previewWidth = 226
 		tt := ui.NewTesterWith(view, previewWidth, 480, ui.TesterOptions{Dark: tc.dark})
 		if b, ok := tt.Find("Quit"); ok {
 			height := float32(int(b.Y + b.H + 8))
