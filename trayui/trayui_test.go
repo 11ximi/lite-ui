@@ -180,6 +180,7 @@ func TestFamilyPanelSkeleton(t *testing.T) {
 	var calls []string
 	panel := FamilyPanel(FamilyOptions{
 		Labels:   FamilyLabels{Show: "Show window", Settings: "Settings…", Quit: "Quit"},
+		ShowHint: "Alt+C",
 		Show:     func() { calls = append(calls, "show") },
 		Settings: func() { calls = append(calls, "settings") },
 		Quit:     func() { calls = append(calls, "quit") },
@@ -195,6 +196,9 @@ func TestFamilyPanelSkeleton(t *testing.T) {
 	}
 	if len(keys) != 4 || keys[0] != "show" || keys[1] != "pause" || keys[2] != "settings" || keys[3] != "quit" {
 		t.Fatalf("family row order = %v, want [show pause settings quit]", keys)
+	}
+	if hint := panel.Sections[0].Rows[0].Hint; hint != "Alt+C" {
+		t.Fatalf("show hint = %q, want Alt+C", hint)
 	}
 
 	tt := ui.NewTester(View(func() Panel { return panel }, Options{}), 260, 240)
