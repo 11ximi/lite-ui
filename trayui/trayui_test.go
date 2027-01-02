@@ -219,6 +219,27 @@ func TestFamilyPanelSkeleton(t *testing.T) {
 	}
 }
 
+func TestFamilyPanelOmitsNilSettings(t *testing.T) {
+	panel := FamilyPanel(FamilyOptions{
+		Labels: FamilyLabels{Show: "Show window", Quit: "Quit"},
+		Show:   func() {},
+		Quit:   func() {},
+	})
+	if len(panel.Sections) != 2 {
+		t.Fatalf("sections = %d, want 2 (show, quit)", len(panel.Sections))
+	}
+	for _, sec := range panel.Sections {
+		for _, row := range sec.Rows {
+			if row.Key == "settings" {
+				t.Fatal("nil Settings should omit the settings row")
+			}
+		}
+	}
+	if got := panel.Sections[1].Rows[0].Key; got != "quit" {
+		t.Fatalf("last row = %q, want quit", got)
+	}
+}
+
 func TestRowHintStaysInsideHoverTarget(t *testing.T) {
 	ui.TakeTurn(t)
 	opened := 0
