@@ -34,7 +34,7 @@
 | `updateui` | 统一即时生效的软件更新设置块：自动检查 / 自动安装开关 + 内联版本检查与细粒度 `ProgressBar` 下载进度条 + 上下文操作按钮与错误提示 | `State`、`Kind`、`Config`、`Section` |
 | `appkit` | 薄 MyGo 运行时桥接层：统一 Setup CLI 分发与 `RepairInstallation`、`mygo.Updater` ↔ `lite-kit/updater` ↔ `updateui` 适配、静默启动更新确认、窗口主题/材质应用与托盘内存回收联动 | `HandleSetupCLI`、`HasMinimizedFlag`、`NewRepairFunc`、`NewMyGoUpdaterProvider`、`ConfirmMinimizedStart`、`SnapshotToUIState`、`SyncUpdateSignals`、`ApplyThemeSource`、`WindowVibrancy`、`WindowBackground`、`ApplyWindowMaterial`、`NewWindowIdleTrimmer` |
 | `e2e` | 按构建标签接入 MyGo 自动化调试钩子：普通构建不链接任何调试代码，`-tags e2e` 链接 `plugins/automation`，再加 `e2e_headless` 调用 `apptest.Install`（无头假桌面） | 仅空白导入 `_ "github.com/11ximi/lite-ui/e2e"` |
-| `trayui` | 统一 Arc 风格托盘面板：共享 `Panel` 快照模型、玻璃/主题跟随、固定图标列对齐、整行 hover/点击（含快捷键提示）、操作行/开关/行内图标按钮；`FamilyPanel` 产出全家族统一骨架（显示窗口 → 专属分区 → 设置… → 退出），`Controller` 管理锚定托盘图标的 `mygo.Flyout`，并为 Linux 生成同一快照的原生菜单回退 | `Panel`、`Section`、`Row`、`RowButton`、`FamilyLabels`、`FamilyOptions`、`FamilyPanel`、`Options`、`View`、`Controller`、`Menu`、`SupportsFlyout` |
+| `trayui` | 统一 Arc 风格托盘面板：共享 `Panel` 快照模型、玻璃/主题跟随、固定图标列对齐、整行 hover/点击（含快捷键提示）、操作行/开关/行内图标按钮；`FamilyPanel` 产出全家族统一骨架（显示窗口 → 专属分区 → 设置… → 退出），`Controller` 管理锚定托盘图标的 `mygo.Flyout`，并为 Linux 生成同一快照的原生菜单回退 | `Panel`、`Section`、`Row`、`RowButton`、`FamilyLabels`、`FamilyOptions`（含 `ShowHint`，`Settings` 为 nil 时省略设置行）、`FamilyPanel`、`Options`、`View`、`Controller`、`Menu`、`SupportsFlyout` |
 
 ## 快速接入示例
 
