@@ -92,6 +92,7 @@ type FamilyOptions struct {
 	Show     func()
 	Settings func()
 	Quit     func()
+	ShowHint string // optional trailing hint on the show row, e.g. a shortcut
 	Extra    []Section
 }
 
@@ -101,7 +102,7 @@ type FamilyOptions struct {
 func FamilyPanel(o FamilyOptions) Panel {
 	sections := make([]Section, 0, 3+len(o.Extra))
 	sections = append(sections, Section{Rows: []Row{
-		{Key: "show", Icon: "window", Label: o.Labels.Show, OnClick: o.Show},
+		{Key: "show", Icon: "window", Label: o.Labels.Show, Hint: o.ShowHint, OnClick: o.Show},
 	}})
 	sections = append(sections, o.Extra...)
 	sections = append(sections,
