@@ -76,6 +76,45 @@ type RowButton struct {
 	OnClick  func()
 }
 
+// FamilyLabels are the shared Lite-family row labels. Apps pass their own
+// i18n strings so every app shows the same structure in every language.
+type FamilyLabels struct {
+	Show     string // e.g. "Show window"
+	Settings string // e.g. "Settings…"
+	Quit     string // e.g. "Quit"
+}
+
+// FamilyOptions configures the shared Lite-family tray skeleton: a "Show
+// window" row, the app's own sections (Extra, in order), then "Settings…" and
+// "Quit". Apps fill Extra with at most one or two high-frequency actions.
+type FamilyOptions struct {
+	Labels   FamilyLabels
+	Show     func()
+	Settings func()
+	Quit     func()
+	Extra    []Section
+}
+
+// FamilyPanel builds the standard Lite-family tray snapshot. Keeping the
+// skeleton here makes every app share the same order, icons and row keys
+// (show / settings / quit); apps only supply labels, callbacks and Extra.
+func FamilyPanel(o FamilyOptions) Panel {
+	sections := make([]Section, 0, 3+len(o.Extra))
+	sections = append(sections, Section{Rows: []Row{
+		{Key: "show", Icon: "window", Label: o.Labels.Show, OnClick: o.Show},
+	}})
+	sections = append(sections, o.Extra...)
+	sections = append(sections,
+		Section{Rows: []Row{
+			{Key: "settings", Icon: "settings", Label: o.Labels.Settings, OnClick: o.Settings},
+		}},
+		Section{Rows: []Row{
+			{Key: "quit", Icon: "power", Label: o.Labels.Quit, OnClick: o.Quit},
+		}},
+	)
+	return Panel{Sections: sections}
+}
+
 // Options configures a Controller or View.
 type Options struct {
 	// Tokens resolves the Arc tokens; nil falls back to the system appearance.
@@ -350,12 +389,14 @@ func renderRow(d tokens.Tokens, key string, row Row, act func(func()) func()) {
 			main = ui.Box().Style(mainAttrs...)
 		}
 		main.Children(func() {
-			if row.Icon != "" {
-				if svg := icons.Get(row.Icon); svg != nil {
-					ui.Icon(svg).Style(
-						s.FontSize(tokens.IconMd), s.TextColor(iconColor), s.NoShrink(true),
-					)
-				}
+			if svg := icons.Get(row.Icon); svg != nil {
+				ui.Icon(svg).Style(
+					s.FontSize(tokens.IconMd), s.TextColor(iconColor), s.NoShrink(true),
+				)
+			} else {
+				// Keep the leading icon column even without an icon so labels
+				// of icon and icon-less rows share one left edge.
+				ui.Box().Style(s.Width(tokens.IconMd), s.Height(tokens.IconMd), s.NoShrink(true))
 			}
 			ui.Text(row.Label).Style(
 				s.FontSize(tokens.Scaled(tokens.BodySize)), s.FontWeight(500),
@@ -366,6 +407,14 @@ func renderRow(d tokens.Tokens, key string, row Row, act func(func()) func()) {
 				ui.Text(row.Subtitle).Style(
 					s.FontSize(tokens.Scaled(tokens.MetaSize)),
 					s.TextColor(subColor), s.SingleLine(true),
+				)
+			}
+			// The hint sits inside the row button so the hover/press surface
+			// and click target span the whole row, hint included.
+			if row.Hint != "" {
+				ui.Text(row.Hint).Style(
+					s.FontSize(tokens.Scaled(tokens.CaptionSize)), s.TextColor(d.Text3),
+					s.Padding(0, 4, 0, 0), s.NoShrink(true),
 				)
 			}
 		})
@@ -387,12 +436,6 @@ func renderRow(d tokens.Tokens, key string, row Row, act func(func()) func()) {
 					s.Margin(0, 4, 0, 0), s.NoShrink(true),
 				)
 			}
-		}
-		if row.Hint != "" {
-			ui.Text(row.Hint).Style(
-				s.FontSize(tokens.Scaled(tokens.CaptionSize)), s.TextColor(d.Text3),
-				s.Padding(0, 4, 0, 0), s.NoShrink(true),
-			)
 		}
 		for _, b := range row.Buttons {
 			var btn ui.Element
