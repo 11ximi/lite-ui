@@ -86,7 +86,8 @@ type FamilyLabels struct {
 
 // FamilyOptions configures the shared Lite-family tray skeleton: a "Show
 // window" row, the app's own sections (Extra, in order), then "Settings…" and
-// "Quit". Apps fill Extra with at most one or two high-frequency actions.
+// "Quit". Apps fill Extra with at most one or two high-frequency actions. A
+// nil Settings omits the settings row for apps whose only window is Settings.
 type FamilyOptions struct {
 	Labels   FamilyLabels
 	Show     func()
@@ -105,14 +106,14 @@ func FamilyPanel(o FamilyOptions) Panel {
 		{Key: "show", Icon: "window", Label: o.Labels.Show, Hint: o.ShowHint, OnClick: o.Show},
 	}})
 	sections = append(sections, o.Extra...)
-	sections = append(sections,
-		Section{Rows: []Row{
+	if o.Settings != nil {
+		sections = append(sections, Section{Rows: []Row{
 			{Key: "settings", Icon: "settings", Label: o.Labels.Settings, OnClick: o.Settings},
-		}},
-		Section{Rows: []Row{
-			{Key: "quit", Icon: "power", Label: o.Labels.Quit, OnClick: o.Quit},
-		}},
-	)
+		}})
+	}
+	sections = append(sections, Section{Rows: []Row{
+		{Key: "quit", Icon: "power", Label: o.Labels.Quit, OnClick: o.Quit},
+	}})
 	return Panel{Sections: sections}
 }
 
